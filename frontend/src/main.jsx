@@ -5,6 +5,7 @@ import Icon from './components/Icon';
 import Sidebar from './components/Sidebar';
 import PhotoToolbar from './components/PhotoToolbar';
 import PhotoGallery from './components/PhotoGallery';
+import CameraCapture from './components/CameraCapture';
 import { categoryNames, samplePhotos } from './data/samplePhotos';
 
 const API_URL = 'http://localhost:8000';
@@ -24,6 +25,7 @@ function App() {
   const [searchResult, setSearchResult] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [message, setMessage] = useState('');
   const fileInput = useRef(null);
   const isFallback = apiPhotos.length === 0;
@@ -105,9 +107,9 @@ function App() {
     else clearSearch();
   }
 
-  async function uploadPhotos(event) {
-    const files = Array.from(event.target.files || []);
-    event.target.value = '';
+  async function uploadPhotos(eventOrFiles) {
+    const files = Array.isArray(eventOrFiles) ? eventOrFiles : Array.from(eventOrFiles.target.files || []);
+    if (!Array.isArray(eventOrFiles)) eventOrFiles.target.value = '';
     if (!files.length) return;
 
     const formData = new FormData();
@@ -123,8 +125,10 @@ function App() {
       await refreshPhotos();
       setActiveCategory('All photos');
       setMessage(`${files.length} photo${files.length === 1 ? '' : 's'} added to your library.`);
+      return true;
     } catch (error) {
       setMessage(error.message || 'Could not upload photos. Make sure the API is running.');
+      return false;
     } finally {
       setUploading(false);
     }
@@ -150,7 +154,7 @@ function App() {
           </div>
           <div className="photo-total"><strong>{photos.length}</strong><span>photos in your library</span></div>
         </section>
-        <PhotoToolbar query={query} onQueryChange={(value) => value ? setQuery(value) : clearSearch()} onSearch={runSearch} onUpload={() => fileInput.current?.click()} uploading={uploading} suggestions={suggestions} searchOpen={searchOpen} onSearchOpen={() => { setSearchOpen(true); loadSuggestions(); }} />
+        <PhotoToolbar query={query} onQueryChange={(value) => value ? setQuery(value) : clearSearch()} onSearch={runSearch} onUpload={() => fileInput.current?.click()} onCamera={() => setCameraOpen(true)} uploading={uploading} suggestions={suggestions} searchOpen={searchOpen} onSearchOpen={() => { setSearchOpen(true); loadSuggestions(); }} />
         <input ref={fileInput} className="hidden-input" type="file" accept="image/*" multiple aria-label="Choose photos to upload" onChange={uploadPhotos} />
         {message && <div className={`status-message ${message.startsWith('Could not') || message.includes('failed') ? 'status-error' : ''}`} role="status">{message}<button onClick={() => setMessage('')} aria-label="Dismiss message"><Icon name="close" size={15} /></button></div>}
         {searchResult?.understood && <div className="understood-row"><span>Searching for</span><div className="chip-list">
@@ -162,6 +166,11 @@ function App() {
         <PhotoGallery photos={photos} activeCategory={activeCategory} query={searchResult ? '' : query} isFallback={!searchResult && isFallback} alternatives={searchResult?.alternatives || []} onAlternative={runSearch} searchActive={Boolean(searchResult)} />
       </div>
     </main>
+    {cameraOpen && <CameraCapture onClose={() => setCameraOpen(false)} onSave={async (file) => {
+      const saved = await uploadPhotos([file]);
+      if (saved) clearSearch();
+      return saved;
+    }} />}
   </div>;
 }
 

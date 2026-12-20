@@ -1,6 +1,6 @@
 import Icon from './Icon';
 
-export default function PhotoToolbar({ query, onQueryChange, onSearch, onUpload, uploading, suggestions, searchOpen, onSearchOpen }) {
+export default function PhotoToolbar({ query, onQueryChange, onSearch, onUpload, onCamera, uploading, suggestions, searchOpen, onSearchOpen }) {
   return <section className="toolbar" aria-label="Photo tools">
     <div className="search-wrap">
       <label className="search-box"><Icon name="search" size={20} />
@@ -14,5 +14,9 @@ export default function PhotoToolbar({ query, onQueryChange, onSearch, onUpload,
       </div></div>}
     </div>
     <button className="upload-button" onClick={onUpload} disabled={uploading}><Icon name="plus" size={18} /><span>{uploading ? 'Uploading…' : 'Upload photos'}</span></button>
+    <button className="camera-launch-button" onClick={onCamera} disabled={uploading}>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7.5h3l1.5-2h7l1.5 2h3A1.5 1.5 0 0 1 21.5 9v9A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18V9A1.5 1.5 0 0 1 4 7.5Z"/><circle cx="12" cy="13" r="3.5"/></svg>
+      <span>Take Photo</span>
+    </button>
   </section>;
 }

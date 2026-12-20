@@ -92,6 +92,26 @@ h1 { margin: 13px 0 8px; font: 600 clamp(27px, 3vw, 35px) Manrope, sans-serif; l
 .upload-button { height: 44px; display: inline-flex; justify-content: center; align-items: center; gap: 8px; border: 0; border-radius: 8px; padding: 0 17px; color: #fff; background: #526b50; font-size: 11px; font-weight: 600; cursor: pointer; box-shadow: 0 3px 8px rgba(55,79,51,.12); transition: background .18s, transform .18s; }
 .upload-button:hover { background: #435b42; transform: translateY(-1px); }
 .upload-button:disabled { cursor: wait; opacity: .72; transform: none; }
+.camera-launch-button { height: 44px; display: inline-flex; justify-content: center; align-items: center; gap: 8px; border: 1px solid #dfe3da; border-radius: 8px; padding: 0 15px; color: #526b50; background: #fff; font-size: 11px; font-weight: 600; cursor: pointer; transition: background .18s, border-color .18s; }
+.camera-launch-button:hover { background: #f1f4ef; border-color: #cbd5c6; }
+.camera-launch-button:disabled { cursor: wait; opacity: .65; }
+.camera-overlay { position: fixed; z-index: 20; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 70px 24px 120px; color: #fff; background: #171916; }
+.camera-close { position: absolute; top: 22px; right: 25px; display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid rgba(255,255,255,.24); border-radius: 50%; color: #fff; background: rgba(255,255,255,.08); font-size: 28px; line-height: 1; cursor: pointer; }
+.camera-preview-wrap { position: relative; display: grid; place-items: center; width: min(100%, 1050px); height: 100%; min-height: 0; overflow: hidden; border-radius: 12px; background: #0b0c0b; }
+.camera-preview { display: block; width: 100%; height: 100%; object-fit: contain; }
+.camera-loading { position: absolute; color: rgba(255,255,255,.75); font-size: 13px; }
+.camera-canvas { display: none; }
+.camera-error { position: absolute; z-index: 1; top: 76px; left: 50%; width: min(520px, calc(100% - 36px)); transform: translateX(-50%); border: 1px solid rgba(255,255,255,.18); border-radius: 9px; padding: 12px 15px; color: #fff; background: #3b302c; text-align: center; font-size: 12px; }
+.camera-controls { position: absolute; bottom: 27px; left: 50%; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; width: min(430px, calc(100% - 36px)); transform: translateX(-50%); }
+.camera-flip, .camera-secondary, .camera-save { justify-self: start; min-height: 40px; border: 1px solid rgba(255,255,255,.28); border-radius: 22px; padding: 0 17px; color: white; background: rgba(255,255,255,.1); font-size: 11px; cursor: pointer; }
+.camera-flip:disabled, .camera-shutter:disabled { opacity: .45; cursor: wait; }
+.camera-shutter { grid-column: 2; display: grid; place-items: center; width: 72px; height: 72px; border: 4px solid rgba(255,255,255,.9); border-radius: 50%; background: transparent; cursor: pointer; }
+.camera-shutter span { width: 54px; height: 54px; border-radius: 50%; background: #fff; }
+.camera-save { justify-self: end; border-color: #526b50; background: #526b50; }
+.camera-control-spacer { grid-column: 3; }
+.camera-secondary { grid-column: 1; }
+.camera-controls:has(.camera-save) { grid-template-columns: 1fr 1fr; }
+.camera-controls:has(.camera-save) .camera-save { grid-column: 2; }
 .hidden-input { display: none; }
 .status-message { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -26px 0 28px; border: 1px solid #dce5d7; border-radius: 7px; padding: 10px 12px; color: #50694c; background: #f0f4ed; font-size: 11px; }
 .status-message button { display: grid; place-items: center; padding: 2px; border: 0; background: transparent; color: inherit; cursor: pointer; }
@@ -157,6 +177,8 @@ h1 { margin: 13px 0 8px; font: 600 clamp(27px, 3vw, 35px) Manrope, sans-serif; l
   .toolbar { margin: 25px 0 32px; }
   .upload-button { width: 43px; padding: 0; flex: 0 0 43px; }
   .upload-button span { display: none; }
+  .camera-launch-button { width: 43px; padding: 0; flex: 0 0 43px; }
+  .camera-launch-button span { display: none; }
   .search-box { height: 43px; }
   .gallery-heading { margin-bottom: 15px; }
   .gallery-heading h2 { font-size: 15px; }
@@ -165,6 +187,8 @@ h1 { margin: 13px 0 8px; font: 600 clamp(27px, 3vw, 35px) Manrope, sans-serif; l
   .photo-caption h3 { font-size: 10px; line-height: 1.35; }
   .photo-caption p { font-size: 7px; }
   .photo-menu { opacity: 1; width: 25px; height: 25px; top: 7px; right: 7px; }
+  .camera-overlay { padding: 68px 10px 115px; }
+  .camera-close { top: 14px; right: 14px; }
 }
 @media (max-width: 390px) {
   .content-wrap { padding-left: 15px; padding-right: 15px; }
