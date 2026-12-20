@@ -1,0 +1,62 @@
+.memory-layer { --memory-accent: #526b50; }
+
+.memory-layer {
+  --memory-white: #fff;
+  --memory-backdrop: rgba(18, 22, 18, .72);
+  position: fixed;
+  z-index: 25;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.photo-total.memory-count-pulse strong { --memory-accent: #526b50; }
+.memory-stage-confirmation { pointer-events: auto; background: var(--memory-backdrop); animation: memory-confirm-backdrop .2s ease-out both; cursor: pointer; }
+
+.memory-confirmation-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  min-width: 260px;
+  padding: 34px 38px 31px;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 18px;
+  color: var(--memory-white);
+  background: rgba(31, 38, 31, .84);
+  box-shadow: 0 18px 60px rgba(0,0,0,.22);
+  animation: memory-confirm-in .3s ease-out both;
+}
+
+.memory-confirmation-card strong { font: 700 20px Manrope, sans-serif; }
+.memory-subtitle { color: rgba(255,255,255,.78); font-size: 12px; }
+.memory-check-ring { position: relative; display: grid; place-items: center; width: 62px; height: 62px; margin-bottom: 5px; border-radius: 50%; color: var(--memory-white); background: var(--memory-accent); }
+.memory-check-ring::after { position: absolute; inset: -7px; border: 2px solid var(--memory-accent); border-radius: 50%; content: ''; animation: memory-ring-pulse .85s ease-out both; }
+.memory-check-ring svg { width: 38px; height: 38px; fill: none; stroke: currentColor; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.memory-check-ring path { stroke-dasharray: 34; stroke-dashoffset: 34; animation: memory-check-draw .45s .12s ease-out forwards; }
+.memory-plus-one { position: absolute; top: 32px; right: 23px; border-radius: 15px; padding: 5px 9px; color: var(--memory-white); background: var(--memory-accent); font-size: 11px; font-weight: 700; animation: memory-plus-float 1s ease-out both; }
+.memory-flying-card { position: absolute; top: 50%; left: 50%; width: 142px; height: 116px; overflow: hidden; border: 7px solid var(--memory-white); border-bottom-width: 22px; border-radius: 7px; background: var(--memory-white); box-shadow: 0 8px 28px rgba(0,0,0,.3); transform: translate(-50%, -50%); animation: memory-card-fly .6s ease-in-out forwards; }
+.memory-flying-card img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+@keyframes memory-card-fly {
+  to { opacity: .1; transform: translate(calc(-50% + var(--memory-dx)), calc(-50% + var(--memory-dy))) scale(.22) rotate(9deg); }
+}
+@keyframes memory-confirm-in { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: scale(1); } }
+@keyframes memory-confirm-backdrop { from { opacity: 0; } to { opacity: 1; } }
+@keyframes memory-ring-pulse { from { opacity: .8; transform: scale(.8); } to { opacity: 0; transform: scale(1.55); } }
+@keyframes memory-check-draw { to { stroke-dashoffset: 0; } }
+@keyframes memory-plus-float { 0% { opacity: 0; transform: translateY(10px); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-18px); } }
+@keyframes memory-count-pulse { 0%, 100% { color: inherit; text-shadow: none; } 35% { color: var(--memory-accent); text-shadow: 0 0 13px rgba(82,107,80,.42); transform: scale(1.1); } }
+@keyframes memory-photo-glow { 0% { outline: 0 solid rgba(82,107,80,0); box-shadow: 0 0 0 0 rgba(82,107,80,0); } 20% { outline: 3px solid rgba(82,107,80,.78); box-shadow: 0 0 22px 3px rgba(82,107,80,.35); } 100% { outline: 0 solid rgba(82,107,80,0); box-shadow: 0 0 0 0 rgba(82,107,80,0); } }
+
+.photo-total.memory-count-pulse strong { animation: memory-count-pulse .7s ease-out; }
+.photo-card.memory-new-photo { animation: memory-photo-glow 2s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .memory-flying-card { display: none; animation: none; }
+  .memory-check-ring::after, .memory-check-ring path, .memory-plus-one { animation: none; }
+  .memory-check-ring path { stroke-dashoffset: 0; }
+  .memory-confirmation-card { animation: memory-confirm-in .2s ease-out both; }
+  .photo-total.memory-count-pulse strong, .photo-card.memory-new-photo { animation: none; }
+}

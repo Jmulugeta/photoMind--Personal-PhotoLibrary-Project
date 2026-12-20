@@ -1,6 +1,6 @@
+import { useEffect, useState } from 'react';
 import Icon from './Icon';
-
-const API_URL = 'http://localhost:8000';
+import { apiFetch } from '../api';
 
 function formatDate(value) {
   if (!value) return '';
@@ -8,7 +8,34 @@ function formatDate(value) {
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase();
 }
 
-export default function PhotoGallery({ photos, activeCategory, query, isFallback, alternatives = [], onAlternative, searchActive = false }) {
+function PhotoImage({ photo, fallbackUrl }) {
+  const [imageUrl, setImageUrl] = useState(photo.path ? '' : fallbackUrl);
+
+  useEffect(() => {
+    if (!photo.path) return undefined;
+    let active = true;
+    let objectUrl = '';
+    apiFetch(photo.path)
+      .then((response) => {
+        if (!response.ok) throw new Error('Photo could not be loaded.');
+        return response.blob();
+      })
+      .then((blob) => {
+        objectUrl = URL.createObjectURL(blob);
+        if (active) setImageUrl(objectUrl);
+        else URL.revokeObjectURL(objectUrl);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [photo.path]);
+
+  return imageUrl ? <img src={imageUrl} alt={photo.title} loading="lazy" /> : <span className="photo-image-loading" aria-label="Loading photo" />;
+}
+
+export default function PhotoGallery({ photos, activeCategory, query, isFallback, alternatives = [], onAlternative, searchActive = false, highlightNewest = false }) {
   const visiblePhotos = photos.filter((photo) => {
     if (searchActive) return true;
     const matchesCategory = activeCategory === 'All photos' || photo.category === activeCategory;
@@ -22,9 +49,9 @@ export default function PhotoGallery({ photos, activeCategory, query, isFallback
       <button className="sort-button">Recently added <Icon name="chevron" size={16} /></button>
     </div>
     {visiblePhotos.length ? <div className="photo-grid">{visiblePhotos.map((photo, index) => {
-      const imageUrl = photo.path ? `${API_URL}${photo.path}` : `https://images.unsplash.com/${photo.image}?auto=format&fit=crop&w=900&q=85`;
-      return <article className={`photo-card ${photo.size || ['tall', 'short', 'medium'][index % 3]}`} key={photo.id}>
-        <div className="photo-image-wrap"><img src={imageUrl} alt={photo.title} loading="lazy" />
+      const fallbackUrl = photo.image ? `https://images.unsplash.com/${photo.image}?auto=format&fit=crop&w=900&q=85` : '';
+      return <article className={`photo-card ${photo.size || ['tall', 'short', 'medium'][index % 3]} ${highlightNewest && index === 0 ? 'memory-new-photo' : ''}`} key={photo.id}>
+        <div className="photo-image-wrap"><PhotoImage photo={photo} fallbackUrl={fallbackUrl} />
           <button className="photo-menu" aria-label={`More options for ${photo.title}`}><Icon name="more" size={20} /></button>
           <div className="photo-overlay"><span>{photo.category}</span></div>
         </div>

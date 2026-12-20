@@ -53,11 +53,16 @@ button { color: inherit; }
 .storage-track span { display: block; width: 24%; height: 100%; background: #809477; border-radius: inherit; }
 .storage-card p { color: #a0a198; font-size: 10px; margin: 9px 0 0; }
 .profile-button { width: 100%; display: flex; align-items: center; gap: 10px; border: 0; border-top: 1px solid #efefe9; background: none; padding: 16px 6px 0; text-align: left; cursor: pointer; }
-.avatar { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #e4d9cb; color: #715f4e; font: 600 13px Manrope, sans-serif; }
+.avatar { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 50%; background: var(--green); color: #fff; font: 600 13px Manrope, sans-serif; }
 .profile-copy { display: grid; gap: 3px; flex: 1; }
+.profile-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .profile-copy strong { font-size: 11px; font-weight: 600; }
 .profile-copy small { font-size: 10px; color: #9a9b94; }
 .profile-button > svg { color: #a0a198; }
+.profile-menu-wrap { position: relative; }
+.profile-menu { position: absolute; z-index: 8; right: 0; bottom: calc(100% + 8px); left: 0; display: grid; gap: 3px; border: 1px solid #eeeee8; border-radius: 9px; padding: 5px; background: #fff; box-shadow: 0 8px 22px rgba(34,39,28,.12); }
+.profile-menu button { border: 0; border-radius: 6px; padding: 9px 10px; color: #5f625a; background: transparent; text-align: left; font-size: 11px; cursor: pointer; }
+.profile-menu button:hover { color: var(--ink); background: #f4f5f0; }
 
 .main-content { margin-left: 252px; min-height: 100vh; }
 .content-wrap { max-width: 1312px; margin: 0 auto; padding: 57px clamp(30px, 5vw, 77px) 40px; }
@@ -68,6 +73,7 @@ h1, h2, h3, p { margin-top: 0; }
 h1 { margin: 13px 0 8px; font: 600 clamp(27px, 3vw, 35px) Manrope, sans-serif; letter-spacing: -1.55px; }
 .welcome-subtitle { color: #96988f; font-size: 12px; margin: 0; }
 .photo-total { display: grid; gap: 3px; text-align: right; padding-bottom: 3px; }
+.profile-photo-total { justify-items: start; margin: 13px 0 10px; text-align: left; }
 .photo-total strong { font: 600 22px Manrope, sans-serif; letter-spacing: -.6px; }
 .photo-total span { color: #999b93; font-size: 10px; }
 .toolbar { display: flex; align-items: center; gap: 11px; margin: 35px 0 42px; }
@@ -96,6 +102,8 @@ h1 { margin: 13px 0 8px; font: 600 clamp(27px, 3vw, 35px) Manrope, sans-serif; l
 .camera-launch-button:hover { background: #f1f4ef; border-color: #cbd5c6; }
 .camera-launch-button:disabled { cursor: wait; opacity: .65; }
 .camera-overlay { position: fixed; z-index: 20; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 70px 24px 120px; color: #fff; background: #171916; }
+.camera-overlay-leaving { animation: camera-overlay-fade 600ms ease-in-out forwards; }
+.camera-flash { position: fixed; z-index: 30; inset: 0; background: #fff; pointer-events: none; animation: camera-flash-fade 150ms ease-out forwards; }
 .camera-close { position: absolute; top: 22px; right: 25px; display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid rgba(255,255,255,.24); border-radius: 50%; color: #fff; background: rgba(255,255,255,.08); font-size: 28px; line-height: 1; cursor: pointer; }
 .camera-preview-wrap { position: relative; display: grid; place-items: center; width: min(100%, 1050px); height: 100%; min-height: 0; overflow: hidden; border-radius: 12px; background: #0b0c0b; }
 .camera-preview { display: block; width: 100%; height: 100%; object-fit: contain; }
@@ -106,12 +114,16 @@ h1 { margin: 13px 0 8px; font: 600 clamp(27px, 3vw, 35px) Manrope, sans-serif; l
 .camera-flip, .camera-secondary, .camera-save { justify-self: start; min-height: 40px; border: 1px solid rgba(255,255,255,.28); border-radius: 22px; padding: 0 17px; color: white; background: rgba(255,255,255,.1); font-size: 11px; cursor: pointer; }
 .camera-flip:disabled, .camera-shutter:disabled { opacity: .45; cursor: wait; }
 .camera-shutter { grid-column: 2; display: grid; place-items: center; width: 72px; height: 72px; border: 4px solid rgba(255,255,255,.9); border-radius: 50%; background: transparent; cursor: pointer; }
+.camera-shutter.is-pressed { animation: camera-shutter-press 160ms ease-out; }
 .camera-shutter span { width: 54px; height: 54px; border-radius: 50%; background: #fff; }
 .camera-save { justify-self: end; border-color: #526b50; background: #526b50; }
 .camera-control-spacer { grid-column: 3; }
 .camera-secondary { grid-column: 1; }
 .camera-controls:has(.camera-save) { grid-template-columns: 1fr 1fr; }
 .camera-controls:has(.camera-save) .camera-save { grid-column: 2; }
+@keyframes camera-flash-fade { from { opacity: .95; } to { opacity: 0; } }
+@keyframes camera-shutter-press { 45% { transform: scale(.9); } 100% { transform: scale(1); } }
+@keyframes camera-overlay-fade { to { opacity: 0; } }
 .hidden-input { display: none; }
 .status-message { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -26px 0 28px; border: 1px solid #dce5d7; border-radius: 7px; padding: 10px 12px; color: #50694c; background: #f0f4ed; font-size: 11px; }
 .status-message button { display: grid; place-items: center; padding: 2px; border: 0; background: transparent; color: inherit; cursor: pointer; }
@@ -148,6 +160,22 @@ h1 { margin: 13px 0 8px; font: 600 clamp(27px, 3vw, 35px) Manrope, sans-serif; l
 .mobile-header { display: none; }
 .sidebar-scrim { display: none; }
 
+.welcome-modal-backdrop { position: fixed; z-index: 60; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(27,31,26,.42); backdrop-filter: blur(3px); }
+.welcome-modal { position: relative; width: min(100%, 410px); border: 1px solid #eeeee8; border-radius: 15px; padding: 31px 32px 25px; background: #fff; box-shadow: 0 18px 55px rgba(30,35,28,.18); text-align: center; }
+.welcome-modal-mark { display: grid; justify-items: center; margin-bottom: 16px; }
+.welcome-modal h2 { margin: 0 0 7px; font: 700 21px Manrope, sans-serif; letter-spacing: -.5px; }
+.welcome-modal > p { margin: 0 0 22px; color: #92948c; font-size: 11px; }
+.welcome-modal form { display: grid; gap: 9px; text-align: left; }
+.welcome-name-label { color: #73766e; font-size: 10px; font-weight: 600; }
+.welcome-modal input { width: 100%; height: 42px; outline: 0; border: 1px solid #e4e6de; border-radius: 7px; padding: 0 11px; color: var(--ink); background: #fff; font-size: 12px; }
+.welcome-modal input:focus { border-color: #aab9a4; box-shadow: 0 0 0 3px rgba(82,107,80,.08); }
+.welcome-modal input::placeholder { color: #a2a39c; }
+.welcome-name-error { color: #995a4b; font-size: 10px; }
+.welcome-submit { min-height: 42px; margin-top: 5px; border: 0; border-radius: 7px; color: #fff; background: var(--green); font-size: 11px; font-weight: 600; cursor: pointer; }
+.welcome-submit:hover { background: #435b42; }
+.welcome-skip { margin-top: 13px; border: 0; padding: 4px 8px; color: #8a8c85; background: transparent; font-size: 10px; text-decoration: underline; cursor: pointer; }
+.welcome-modal-close { position: absolute; top: 11px; right: 12px; display: grid; place-items: center; width: 29px; height: 29px; border: 0; border-radius: 50%; color: #888a82; background: #f5f6f2; font-size: 20px; cursor: pointer; }
+
 @media (min-width: 1500px) {
   .photo-grid { gap: 31px 20px; }
   .photo-caption h3 { font-size: 12px; }
@@ -174,6 +202,7 @@ h1 { margin: 13px 0 8px; font: 600 clamp(27px, 3vw, 35px) Manrope, sans-serif; l
   h1 { font-size: 27px; }
   .welcome-subtitle { max-width: 255px; line-height: 1.55; font-size: 11px; }
   .photo-total { display: none; }
+  .profile-photo-total { display: grid; margin: 11px 0 9px; }
   .toolbar { margin: 25px 0 32px; }
   .upload-button { width: 43px; padding: 0; flex: 0 0 43px; }
   .upload-button span { display: none; }
@@ -189,6 +218,10 @@ h1 { margin: 13px 0 8px; font: 600 clamp(27px, 3vw, 35px) Manrope, sans-serif; l
   .photo-menu { opacity: 1; width: 25px; height: 25px; top: 7px; right: 7px; }
   .camera-overlay { padding: 68px 10px 115px; }
   .camera-close { top: 14px; right: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .camera-overlay-leaving { animation-duration: 1ms; }
+  .camera-flash, .camera-shutter.is-pressed { animation-duration: 1ms; }
 }
 @media (max-width: 390px) {
   .content-wrap { padding-left: 15px; padding-right: 15px; }

@@ -6,9 +6,11 @@ import Sidebar from './components/Sidebar';
 import PhotoToolbar from './components/PhotoToolbar';
 import PhotoGallery from './components/PhotoGallery';
 import CameraCapture from './components/CameraCapture';
+import MemoryCollected from './components/MemoryCollected';
+import WelcomeModal from './components/WelcomeModal';
 import { categoryNames, samplePhotos } from './data/samplePhotos';
-
-const API_URL = 'http://localhost:8000';
+import { apiFetch } from './api';
+import useProfile from './hooks/useProfile';
 
 function photoFromApi(photo) {
   const title = photo.description || photo.filename.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
@@ -16,6 +18,7 @@ function photoFromApi(photo) {
 }
 
 function App() {
+  const profile = useProfile();
   const [apiPhotos, setApiPhotos] = useState([]);
   const [activeCategory, setActiveCategory] = useState('All photos');
   const [query, setQuery] = useState('');
@@ -26,13 +29,16 @@ function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
+  const [memoryPhoto, setMemoryPhoto] = useState('');
+  const [countPulse, setCountPulse] = useState(false);
+  const [highlightNewest, setHighlightNewest] = useState(false);
   const [message, setMessage] = useState('');
   const fileInput = useRef(null);
   const isFallback = apiPhotos.length === 0;
   const photos = searchResult ? searchResult.photos.map(photoFromApi) : (isFallback ? samplePhotos : apiPhotos.map(photoFromApi));
 
   useEffect(() => {
-    fetch(`${API_URL}/api/photos`)
+    apiFetch('/api/photos')
       .then((response) => {
         if (!response.ok) throw new Error('Could not load your photos.');
         return response.json();
@@ -47,7 +53,7 @@ function App() {
   ], [photos]);
 
   async function refreshPhotos() {
-    const response = await fetch(`${API_URL}/api/photos`);
+    const response = await apiFetch('/api/photos');
     if (!response.ok) throw new Error('Could not refresh the photo gallery.');
     setApiPhotos(await response.json());
   }
@@ -55,7 +61,7 @@ function App() {
   async function loadSuggestions() {
     if (suggestions) return;
     try {
-      const response = await fetch(`${API_URL}/api/search/suggestions`);
+      const response = await apiFetch('/api/search/suggestions');
       if (response.ok) setSuggestions(await response.json());
       else setSuggestions({ tags: [], categories: [] });
     } catch {
@@ -75,7 +81,7 @@ function App() {
     setSearchOpen(false);
     setSearching(true);
     try {
-      const response = await fetch(`${API_URL}/api/search`, {
+      const response = await apiFetch('/api/search', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: searchText }),
       });
       if (!response.ok) throw new Error('Search failed. Please try again.');
@@ -117,7 +123,7 @@ function App() {
     setUploading(true);
     setMessage('');
     try {
-      const response = await fetch(`${API_URL}/api/photos`, { method: 'POST', body: formData });
+      const response = await apiFetch('/api/photos', { method: 'POST', body: formData });
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
         throw new Error(body.detail || 'Upload failed. Please try again.');
@@ -140,7 +146,7 @@ function App() {
   }
 
   return <div className="app-shell">
-    <Sidebar categories={categories} activeCategory={activeCategory} onSelect={selectCategory} menuOpen={menuOpen} onClose={() => setMenuOpen(false)} />
+    <Sidebar categories={categories} activeCategory={activeCategory} onSelect={selectCategory} menuOpen={menuOpen} onClose={() => setMenuOpen(false)} name={profile.name} onEditName={profile.editName} onResetName={profile.resetName} />
     <main className="main-content" id="home">
       <header className="mobile-header">
         <button className="mobile-brand" onClick={() => setMenuOpen(true)}><span className="brand-mark"><span /></span><span>photo<span className="brand-light">mind</span></span></button>
@@ -149,13 +155,13 @@ function App() {
       <div className="content-wrap">
         <section className="welcome-row">
           <div><div className="eyebrow"><span className="eyebrow-dot" /> YOUR PERSONAL PHOTO LIBRARY</div>
-            <h1>{activeCategory === 'All photos' ? 'Good morning, Jamie' : activeCategory}</h1>
+            <h1>{profile.isReturning ? 'Welcome back' : 'Welcome'}, {profile.name}</h1>
+            <div className={`photo-total profile-photo-total ${countPulse ? 'memory-count-pulse' : ''}`}><strong>{photos.length}</strong><span>photos in your library</span></div>
             <p className="welcome-subtitle">A little space for all the things you want to remember.</p>
           </div>
-          <div className="photo-total"><strong>{photos.length}</strong><span>photos in your library</span></div>
         </section>
         <PhotoToolbar query={query} onQueryChange={(value) => value ? setQuery(value) : clearSearch()} onSearch={runSearch} onUpload={() => fileInput.current?.click()} onCamera={() => setCameraOpen(true)} uploading={uploading} suggestions={suggestions} searchOpen={searchOpen} onSearchOpen={() => { setSearchOpen(true); loadSuggestions(); }} />
-        <input ref={fileInput} className="hidden-input" type="file" accept="image/*" multiple aria-label="Choose photos to upload" onChange={uploadPhotos} />
+        <input ref={fileInput} className="hidden-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple aria-label="Choose photos to upload" onChange={uploadPhotos} />
         {message && <div className={`status-message ${message.startsWith('Could not') || message.includes('failed') ? 'status-error' : ''}`} role="status">{message}<button onClick={() => setMessage('')} aria-label="Dismiss message"><Icon name="close" size={15} /></button></div>}
         {searchResult?.understood && <div className="understood-row"><span>Searching for</span><div className="chip-list">
           {searchResult.understood.keywords.map((item) => <button key={`k-${item}`} className="search-chip removable-chip" onClick={() => removeSearchChip('keywords', item)}>{item}<Icon name="close" size={13} /></button>)}
@@ -163,14 +169,22 @@ function App() {
           {searchResult.understood.category && <button className="search-chip removable-chip" onClick={() => removeSearchChip('category', searchResult.understood.category)}>{searchResult.understood.category}<Icon name="close" size={13} /></button>}
         </div></div>}
         {searching && <div className="searching-state">Understanding your search...</div>}
-        <PhotoGallery photos={photos} activeCategory={activeCategory} query={searchResult ? '' : query} isFallback={!searchResult && isFallback} alternatives={searchResult?.alternatives || []} onAlternative={runSearch} searchActive={Boolean(searchResult)} />
+        <PhotoGallery photos={photos} activeCategory={activeCategory} query={searchResult ? '' : query} isFallback={!searchResult && isFallback} alternatives={searchResult?.alternatives || []} onAlternative={runSearch} searchActive={Boolean(searchResult)} highlightNewest={highlightNewest} />
       </div>
     </main>
     {cameraOpen && <CameraCapture onClose={() => setCameraOpen(false)} onSave={async (file) => {
       const saved = await uploadPhotos([file]);
-      if (saved) clearSearch();
+      if (saved) {
+        clearSearch();
+        setCountPulse(true);
+        setHighlightNewest(true);
+        window.setTimeout(() => setCountPulse(false), 750);
+        window.setTimeout(() => setHighlightNewest(false), 2100);
+      }
       return saved;
-    }} />}
+    }} onCollected={setMemoryPhoto} />}
+    {memoryPhoto && <MemoryCollected image={memoryPhoto} name={profile.name} onDone={() => setMemoryPhoto('')} />}
+    {profile.modalOpen && <WelcomeModal mode={profile.modalMode} initialName={profile.modalMode === 'edit' ? profile.name : ''} onSave={profile.saveName} onSkip={profile.skipWelcome} onClose={profile.closeEdit} />}
   </div>;
 }
 
