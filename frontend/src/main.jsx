@@ -13,6 +13,7 @@ import { apiFetch } from './api';
 import useProfile from './hooks/useProfile';
 import DailyDuel from './components/duel/DailyDuel';
 import FlameStreak from './components/duel/FlameStreak';
+import './sunset.css';
 
 function photoFromApi(photo) {
   const title = photo.description || photo.filename.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
