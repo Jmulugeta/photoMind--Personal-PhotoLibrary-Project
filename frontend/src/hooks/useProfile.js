@@ -10,11 +10,10 @@ function readProfile() {
       isReturning: Boolean(name),
       modalOpen: !name,
       modalMode: 'welcome',
-      storageAvailable: true,
     };
   } catch {
     // Keep the library usable when browser storage is blocked.
-    return { name: 'Guest', isReturning: false, modalOpen: false, modalMode: 'welcome', storageAvailable: false };
+    return { name: 'Guest', isReturning: false, modalOpen: false, modalMode: 'welcome' };
   }
 }
 
@@ -26,9 +25,9 @@ export default function useProfile() {
     if (!name) return false;
     try {
       localStorage.setItem(PROFILE_NAME_KEY, name);
-      setProfile((current) => ({ ...current, name, modalOpen: false, storageAvailable: true }));
+      setProfile((current) => ({ ...current, name, modalOpen: false }));
     } catch {
-      setProfile({ name: 'Guest', isReturning: false, modalOpen: false, modalMode: 'welcome', storageAvailable: false });
+      setProfile({ name: 'Guest', isReturning: false, modalOpen: false, modalMode: 'welcome' });
     }
     return true;
   }
@@ -48,9 +47,9 @@ export default function useProfile() {
   function resetName() {
     try {
       localStorage.removeItem(PROFILE_NAME_KEY);
-      setProfile({ name: '', isReturning: false, modalOpen: true, modalMode: 'welcome', storageAvailable: true });
+      setProfile({ name: '', isReturning: false, modalOpen: true, modalMode: 'welcome' });
     } catch {
-      setProfile({ name: 'Guest', isReturning: false, modalOpen: false, modalMode: 'welcome', storageAvailable: false });
+      setProfile({ name: 'Guest', isReturning: false, modalOpen: false, modalMode: 'welcome' });
     }
   }
 

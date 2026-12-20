@@ -1,9 +1,15 @@
 const USER_ID_KEY = 'photomind-user-id';
 
-let userId = localStorage.getItem(USER_ID_KEY);
-if (!userId) {
+let userId;
+try {
+  userId = localStorage.getItem(USER_ID_KEY);
+  if (!userId) {
+    userId = crypto.randomUUID();
+    localStorage.setItem(USER_ID_KEY, userId);
+  }
+} catch {
+  // Keep API calls available when browser storage is blocked.
   userId = crypto.randomUUID();
-  localStorage.setItem(USER_ID_KEY, userId);
 }
 
 // All API requests share the same browser ID for private demo data.
