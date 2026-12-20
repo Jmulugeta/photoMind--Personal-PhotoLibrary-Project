@@ -1,40 +1,31 @@
 # PhotoMind
 
-Minimal local-first photo organizer foundation. The React app runs through Vite; the Python API uses FastAPI. Image analysis and upload/search features will be added in the next increments.
+Local first photo organizer MVP. Photos are saved to `backend/uploads/` and metadata is stored in `backend/data/photomind.db`. The current increment supports uploads and gallery display; descriptions, categories, and tags are blank until AI analysis is added.
 
-## Local setup
+## Run locally
 
 ### Backend
 
-From the repository root, create and activate a virtual environment, then install the Python packages:
+From the project root, activate the backend virtual environment and install the current backend requirements if needed:
 
 ```powershell
 cd backend
-py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-Copy-Item .env.example .env
-```
-
-Add your OpenAI API key to `backend/.env`. The key is read only by the backend and must not be placed in frontend files.
-
-Start the API:
-
-```powershell
 uvicorn main:app --reload
 ```
 
-The API health endpoint is `http://localhost:8000/api/health`; interactive API docs are at `http://localhost:8000/docs`.
+The API runs at `http://localhost:8000`. Its health endpoint is `http://localhost:8000/api/health` and the interactive docs are at `http://localhost:8000/docs`.
 
 ### Frontend
 
-In a second terminal, from the repository root:
+In a second terminal:
 
 ```powershell
 cd frontend
-npm install
-npm run dev
+npm.cmd install
+npm.cmd run dev
 ```
 
-Open the URL Vite prints (usually `http://localhost:5173`).
+Open `http://localhost:5173`. Choose **Upload photos** and select one or more image files. The gallery reloads from the API after upload. If there are no uploaded photos yet, the sample gallery is shown. Uploaded photos persist locally in the backend folder.
 
