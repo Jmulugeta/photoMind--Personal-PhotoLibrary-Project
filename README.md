@@ -1,6 +1,12 @@
 # PhotoMind
 
-Local first photo organizer MVP. Photos are saved to `backend/uploads/` and metadata is stored in `backend/data/photomind.db`. The current increment supports uploads and gallery display; descriptions, categories, and tags are blank until AI analysis is added.
+PhotoMind: a camera-first personal photo library with Snap-style memories and streaks.
+
+In-browser camera with a flash, flying-polaroid, and "Memory collected" animation
+Private per-visitor libraries with no login, plus file limits and 24-hour auto-delete
+Natural-language search (OpenAI) with a plain-text fallback
+Daily Duel: a daily theme, head-to-head matchups, community voting, and win streaks
+Stack: React + Vite, FastAPI, SQLite
 
 ## Run locally
 
