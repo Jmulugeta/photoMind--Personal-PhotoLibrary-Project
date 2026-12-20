@@ -11,6 +11,8 @@ import WelcomeModal from './components/WelcomeModal';
 import { categoryNames, samplePhotos } from './data/samplePhotos';
 import { apiFetch } from './api';
 import useProfile from './hooks/useProfile';
+import DailyDuel from './components/duel/DailyDuel';
+import FlameStreak from './components/duel/FlameStreak';
 
 function photoFromApi(photo) {
   const title = photo.description || photo.filename.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
@@ -20,6 +22,7 @@ function photoFromApi(photo) {
 function App() {
   const profile = useProfile();
   const [apiPhotos, setApiPhotos] = useState([]);
+  const [duelSummary, setDuelSummary] = useState(null);
   const [activeCategory, setActiveCategory] = useState('All photos');
   const [query, setQuery] = useState('');
   const [suggestions, setSuggestions] = useState(null);
@@ -35,6 +38,7 @@ function App() {
   const [message, setMessage] = useState('');
   const fileInput = useRef(null);
   const isFallback = apiPhotos.length === 0;
+  const isDuelPage = activeCategory === 'Daily Duel';
   const photos = searchResult ? searchResult.photos.map(photoFromApi) : (isFallback ? samplePhotos : apiPhotos.map(photoFromApi));
 
   useEffect(() => {
@@ -45,6 +49,13 @@ function App() {
       })
       .then(setApiPhotos)
       .catch(() => setMessage('Could not reach the PhotoMind API. Start the backend to upload and view your own photos.'));
+  }, []);
+
+  useEffect(() => {
+    apiFetch('/api/duel/today')
+      .then((response) => response.ok ? response.json() : null)
+      .then((summary) => summary && setDuelSummary(summary))
+      .catch(() => {});
   }, []);
 
   const categories = useMemo(() => [
@@ -146,7 +157,7 @@ function App() {
   }
 
   return <div className="app-shell">
-    <Sidebar categories={categories} activeCategory={activeCategory} onSelect={selectCategory} menuOpen={menuOpen} onClose={() => setMenuOpen(false)} name={profile.name} onEditName={profile.editName} onResetName={profile.resetName} />
+    <Sidebar categories={categories} activeCategory={activeCategory} onSelect={selectCategory} menuOpen={menuOpen} onClose={() => setMenuOpen(false)} name={profile.name} onEditName={profile.editName} onResetName={profile.resetName} streak={duelSummary?.streak?.current || 0} />
     <main className="main-content" id="home">
       <header className="mobile-header">
         <button className="mobile-brand" onClick={() => setMenuOpen(true)}><span className="brand-mark"><span /></span><span>photo<span className="brand-light">mind</span></span></button>
@@ -156,20 +167,22 @@ function App() {
         <section className="welcome-row">
           <div><div className="eyebrow"><span className="eyebrow-dot" /> YOUR PERSONAL PHOTO LIBRARY</div>
             <h1>{profile.isReturning ? 'Welcome back' : 'Welcome'}, {profile.name}</h1>
-            <div className={`photo-total profile-photo-total ${countPulse ? 'memory-count-pulse' : ''}`}><strong>{photos.length}</strong><span>photos in your library</span></div>
+            <div className="dashboard-meta-row"><div className={`photo-total profile-photo-total ${countPulse ? 'memory-count-pulse' : ''}`}><strong>{photos.length}</strong><span>photos in your library</span></div><FlameStreak count={duelSummary?.streak?.current || 0} /></div>
             <p className="welcome-subtitle">A little space for all the things you want to remember.</p>
           </div>
         </section>
-        <PhotoToolbar query={query} onQueryChange={(value) => value ? setQuery(value) : clearSearch()} onSearch={runSearch} onUpload={() => fileInput.current?.click()} onCamera={() => setCameraOpen(true)} uploading={uploading} suggestions={suggestions} searchOpen={searchOpen} onSearchOpen={() => { setSearchOpen(true); loadSuggestions(); }} />
-        <input ref={fileInput} className="hidden-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple aria-label="Choose photos to upload" onChange={uploadPhotos} />
-        {message && <div className={`status-message ${message.startsWith('Could not') || message.includes('failed') ? 'status-error' : ''}`} role="status">{message}<button onClick={() => setMessage('')} aria-label="Dismiss message"><Icon name="close" size={15} /></button></div>}
-        {searchResult?.understood && <div className="understood-row"><span>Searching for</span><div className="chip-list">
-          {searchResult.understood.keywords.map((item) => <button key={`k-${item}`} className="search-chip removable-chip" onClick={() => removeSearchChip('keywords', item)}>{item}<Icon name="close" size={13} /></button>)}
-          {searchResult.understood.tags.map((item) => <button key={`t-${item}`} className="search-chip removable-chip" onClick={() => removeSearchChip('tags', item)}>{item}<Icon name="close" size={13} /></button>)}
-          {searchResult.understood.category && <button className="search-chip removable-chip" onClick={() => removeSearchChip('category', searchResult.understood.category)}>{searchResult.understood.category}<Icon name="close" size={13} /></button>}
-        </div></div>}
-        {searching && <div className="searching-state">Understanding your search...</div>}
-        <PhotoGallery photos={photos} activeCategory={activeCategory} query={searchResult ? '' : query} isFallback={!searchResult && isFallback} alternatives={searchResult?.alternatives || []} onAlternative={runSearch} searchActive={Boolean(searchResult)} highlightNewest={highlightNewest} />
+        {isDuelPage ? <DailyDuel libraryPhotos={apiPhotos} displayName={profile.name} onSummary={setDuelSummary} /> : <>
+          <PhotoToolbar query={query} onQueryChange={(value) => value ? setQuery(value) : clearSearch()} onSearch={runSearch} onUpload={() => fileInput.current?.click()} onCamera={() => setCameraOpen(true)} uploading={uploading} suggestions={suggestions} searchOpen={searchOpen} onSearchOpen={() => { setSearchOpen(true); loadSuggestions(); }} />
+          <input ref={fileInput} className="hidden-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple aria-label="Choose photos to upload" onChange={uploadPhotos} />
+          {message && <div className={`status-message ${message.startsWith('Could not') || message.includes('failed') ? 'status-error' : ''}`} role="status">{message}<button onClick={() => setMessage('')} aria-label="Dismiss message"><Icon name="close" size={15} /></button></div>}
+          {searchResult?.understood && <div className="understood-row"><span>Searching for</span><div className="chip-list">
+            {searchResult.understood.keywords.map((item) => <button key={`k-${item}`} className="search-chip removable-chip" onClick={() => removeSearchChip('keywords', item)}>{item}<Icon name="close" size={13} /></button>)}
+            {searchResult.understood.tags.map((item) => <button key={`t-${item}`} className="search-chip removable-chip" onClick={() => removeSearchChip('tags', item)}>{item}<Icon name="close" size={13} /></button>)}
+            {searchResult.understood.category && <button className="search-chip removable-chip" onClick={() => removeSearchChip('category', searchResult.understood.category)}>{searchResult.understood.category}<Icon name="close" size={13} /></button>}
+          </div></div>}
+          {searching && <div className="searching-state">Understanding your search...</div>}
+          <PhotoGallery photos={photos} activeCategory={activeCategory} query={searchResult ? '' : query} isFallback={!searchResult && isFallback} alternatives={searchResult?.alternatives || []} onAlternative={runSearch} searchActive={Boolean(searchResult)} highlightNewest={highlightNewest} />
+        </>}
       </div>
     </main>
     {cameraOpen && <CameraCapture onClose={() => setCameraOpen(false)} onSave={async (file) => {
