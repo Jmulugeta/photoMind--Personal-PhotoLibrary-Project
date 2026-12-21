@@ -14,10 +14,14 @@ import useProfile from './hooks/useProfile';
 import DailyDuel from './components/duel/DailyDuel';
 import FlameStreak from './components/duel/FlameStreak';
 import AuthScreen from './components/AuthScreen';
+import WelcomeSplash from './components/WelcomeSplash';
+import GateModal from './components/GateModal';
 import { supabase } from './lib/supabase';
 import './sunset.css';
 
 const GUEST_CHOICE_KEY = 'photomind-continue-as-guest';
+const SPLASH_SEEN_KEY = 'photomind-splash-seen';
+const GUEST_BANNER_DISMISSED_KEY = 'photomind-guest-banner-dismissed';
 
 function photoFromApi(photo) {
   const title = photo.description || photo.filename.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
@@ -28,7 +32,16 @@ function App() {
   const [session, setSession] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [guestChoice, setGuestChoice] = useState(() => {
-    try { return localStorage.getItem(GUEST_CHOICE_KEY) === 'true'; } catch { return false; }
+    try { return sessionStorage.getItem(GUEST_CHOICE_KEY) === 'true'; } catch { return false; }
+  });
+  const [splashSeen, setSplashSeen] = useState(() => {
+    try { return sessionStorage.getItem(SPLASH_SEEN_KEY) === 'true'; } catch { return false; }
+  });
+  const [splashVisible, setSplashVisible] = useState(false);
+  const [authMode, setAuthMode] = useState('login');
+  const [gateOpen, setGateOpen] = useState(false);
+  const [guestBannerDismissed, setGuestBannerDismissed] = useState(() => {
+    try { return sessionStorage.getItem(GUEST_BANNER_DISMISSED_KEY) === 'true'; } catch { return false; }
   });
   const email = session?.user?.email || '';
   const profile = useProfile(email);
@@ -49,7 +62,7 @@ function App() {
   const [message, setMessage] = useState('');
   const fileInput = useRef(null);
   const isFallback = apiPhotos.length === 0;
-  const isDuelPage = activeCategory === 'Daily Duel';
+  const isDuelPage = activeCategory === 'Daily Duel' && Boolean(session);
   const photos = searchResult ? searchResult.photos.map(photoFromApi) : (isFallback ? samplePhotos : apiPhotos.map(photoFromApi));
 
   useEffect(() => {
@@ -65,23 +78,52 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (!authReady || (!session && !guestChoice)) return;
+    if (!authReady || session || guestChoice || splashSeen) return;
+    try { sessionStorage.setItem(SPLASH_SEEN_KEY, 'true'); } catch { /* The splash still works without session storage. */ }
+    setSplashSeen(true);
+    setSplashVisible(true);
+  }, [authReady, session, guestChoice, splashSeen]);
+
+  useEffect(() => {
+    function requireLogin() { setGateOpen(true); }
+    window.addEventListener('photomind:login-required', requireLogin);
+    return () => window.removeEventListener('photomind:login-required', requireLogin);
+  }, []);
+
+  useEffect(() => {
+    if (!session && activeCategory === 'Daily Duel') setActiveCategory('All photos');
+  }, [session, activeCategory]);
+
+  useEffect(() => {
+    if (!authReady) return;
+    if (!session && !guestChoice) {
+      setApiPhotos([]);
+      return;
+    }
+    let active = true;
     apiFetch('/api/photos')
       .then((response) => {
         if (!response.ok) throw new Error('Could not load your photos.');
         return response.json();
       })
-      .then(setApiPhotos)
+      .then((photosForUser) => { if (active) setApiPhotos(photosForUser); })
       .catch(() => setMessage('Could not reach the PhotoMind API. Start the backend to upload and view your own photos.'));
+    return () => { active = false; };
   }, [authReady, session?.user?.id, guestChoice]);
 
   useEffect(() => {
-    if (!authReady || (!session && !guestChoice)) return;
+    if (!authReady) return;
+    if (!session) {
+      setDuelSummary(null);
+      return;
+    }
+    let active = true;
     apiFetch('/api/duel/today')
       .then((response) => response.ok ? response.json() : null)
-      .then((summary) => summary && setDuelSummary(summary))
+      .then((summary) => summary && active && setDuelSummary(summary))
       .catch(() => {});
-  }, [authReady, session?.user?.id, guestChoice]);
+    return () => { active = false; };
+  }, [authReady, session?.user?.id]);
 
   const categories = useMemo(() => [
     { name: 'All photos', count: String(photos.length) },
@@ -96,6 +138,10 @@ function App() {
 
   async function loadSuggestions() {
     if (suggestions) return;
+    if (!session) {
+      setSuggestions({ tags: ['Golden hour', 'Ocean', 'Architecture', 'Flowers', 'Sunday'], categories: categoryNames });
+      return;
+    }
     try {
       const response = await apiFetch('/api/search/suggestions');
       if (response.ok) setSuggestions(await response.json());
@@ -115,6 +161,11 @@ function App() {
     }
     setQuery(searchText);
     setSearchOpen(false);
+    if (!session) {
+      setSearchResult(null);
+      setActiveCategory('All photos');
+      return;
+    }
     setSearching(true);
     try {
       const response = await apiFetch('/api/search', {
@@ -177,25 +228,45 @@ function App() {
   }
 
   function selectCategory(category) {
+    if (category === 'Daily Duel' && !session) {
+      setGateOpen(true);
+      return;
+    }
     setActiveCategory(category);
     setMenuOpen(false);
   }
 
-  if (!authReady) return <main className="auth-screen"><div className="auth-loading">Opening your library…</div></main>;
+  function startAccountFlow() {
+    try { sessionStorage.removeItem(GUEST_CHOICE_KEY); } catch { /* Account access still works without storage. */ }
+    setGuestChoice(false);
+    setSplashSeen(true);
+    setSplashVisible(false);
+    setAuthMode('signup');
+    setGateOpen(false);
+  }
+
+  function dismissGuestBanner() {
+    try { sessionStorage.setItem(GUEST_BANNER_DISMISSED_KEY, 'true'); } catch { /* Dismissal is optional. */ }
+    setGuestBannerDismissed(true);
+  }
+
+  if (!authReady) return <main className="auth-screen"><div className="auth-loading">Opening your library...</div></main>;
   if (!session && !guestChoice) {
-    return <AuthScreen onGuest={() => {
-      try { localStorage.setItem(GUEST_CHOICE_KEY, 'true'); } catch { /* Guest mode still works without storage. */ }
+    if (splashVisible) return <WelcomeSplash onNext={() => setSplashVisible(false)} />;
+    return <AuthScreen initialMode={authMode} onGuest={() => {
+      try { sessionStorage.setItem(GUEST_CHOICE_KEY, 'true'); } catch { /* Guest mode still works without storage. */ }
       setGuestChoice(true);
     }} />;
   }
 
   return <div className="app-shell">
-    <Sidebar categories={categories} activeCategory={activeCategory} onSelect={selectCategory} menuOpen={menuOpen} onClose={() => setMenuOpen(false)} name={profile.name} email={email} onEditName={profile.editName} onResetName={profile.resetName} onLogout={() => supabase.auth.signOut()} streak={duelSummary?.streak?.current || 0} />
+    <Sidebar categories={categories} activeCategory={activeCategory} onSelect={selectCategory} menuOpen={menuOpen} onClose={() => setMenuOpen(false)} name={profile.name} email={email} guest={!session} onLocked={() => setGateOpen(true)} onEditName={profile.editName} onResetName={profile.resetName} onLogout={() => supabase.auth.signOut()} onGuestSignUp={startAccountFlow} streak={duelSummary?.streak?.current || 0} />
     <main className="main-content" id="home">
       <header className="mobile-header">
         <button className="mobile-brand" onClick={() => setMenuOpen(true)}><span className="brand-mark"><span /></span><span>photo<span className="brand-light">mind</span></span></button>
         <button className="mobile-menu-button" aria-label="Open categories" onClick={() => setMenuOpen(true)}><span /><span /><span /></button>
       </header>
+      {!session && !guestBannerDismissed && <aside className="guest-banner"><span>You're browsing as a guest. Sign up to upload photos and play Daily Duel.</span><button onClick={startAccountFlow}>Sign up</button><button className="guest-banner-close" aria-label="Dismiss guest notice" onClick={dismissGuestBanner}>×</button></aside>}
       <div className="content-wrap">
         <section className="welcome-row">
           <div><div className="eyebrow"><span className="eyebrow-dot" /> YOUR PERSONAL PHOTO LIBRARY</div>
@@ -205,7 +276,7 @@ function App() {
           </div>
         </section>
         {isDuelPage ? <DailyDuel libraryPhotos={apiPhotos} displayName={profile.name} onSummary={setDuelSummary} /> : <>
-          <PhotoToolbar query={query} onQueryChange={(value) => value ? setQuery(value) : clearSearch()} onSearch={runSearch} onUpload={() => fileInput.current?.click()} onCamera={() => setCameraOpen(true)} uploading={uploading} suggestions={suggestions} searchOpen={searchOpen} onSearchOpen={() => { setSearchOpen(true); loadSuggestions(); }} />
+          <PhotoToolbar query={query} onQueryChange={(value) => value ? setQuery(value) : clearSearch()} onSearch={runSearch} onUpload={() => fileInput.current?.click()} onCamera={() => setCameraOpen(true)} uploading={uploading} suggestions={suggestions} searchOpen={searchOpen} onSearchOpen={() => { setSearchOpen(true); loadSuggestions(); }} guest={!session} onLocked={() => setGateOpen(true)} />
           <input ref={fileInput} className="hidden-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple aria-label="Choose photos to upload" onChange={uploadPhotos} />
           {message && <div className={`status-message ${message.startsWith('Could not') || message.includes('failed') ? 'status-error' : ''}`} role="status">{message}<button onClick={() => setMessage('')} aria-label="Dismiss message"><Icon name="close" size={15} /></button></div>}
           {searchResult?.understood && <div className="understood-row"><span>Searching for</span><div className="chip-list">
@@ -231,6 +302,7 @@ function App() {
     }} onCollected={setMemoryPhoto} />}
     {memoryPhoto && <MemoryCollected image={memoryPhoto} name={profile.name} onDone={() => setMemoryPhoto('')} />}
     {profile.modalOpen && <WelcomeModal mode={profile.modalMode} initialName={profile.modalMode === 'edit' ? profile.name : ''} onSave={profile.saveName} onSkip={profile.skipWelcome} onClose={profile.closeEdit} />}
+    {gateOpen && <GateModal onClose={() => setGateOpen(false)} onSignUp={startAccountFlow} />}
   </div>;
 }
 

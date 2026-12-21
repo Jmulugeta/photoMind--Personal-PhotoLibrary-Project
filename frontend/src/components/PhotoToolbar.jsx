@@ -1,6 +1,8 @@
 import Icon from './Icon';
 
-export default function PhotoToolbar({ query, onQueryChange, onSearch, onUpload, onCamera, uploading, suggestions, searchOpen, onSearchOpen }) {
+function LockIcon() { return <svg className="guest-lock-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>; }
+
+export default function PhotoToolbar({ query, onQueryChange, onSearch, onUpload, onCamera, uploading, suggestions, searchOpen, onSearchOpen, guest = false, onLocked }) {
   return <section className="toolbar" aria-label="Photo tools">
     <div className="search-wrap">
       <label className="search-box"><Icon name="search" size={20} />
@@ -13,10 +15,10 @@ export default function PhotoToolbar({ query, onQueryChange, onSearch, onUpload,
         {!suggestions && <span className="suggestion-loading">Loading suggestions...</span>}
       </div></div>}
     </div>
-    <button className="upload-button" onClick={onUpload} disabled={uploading}><Icon name="plus" size={18} /><span>{uploading ? 'Uploading…' : 'Upload photos'}</span></button>
-    <button className="camera-launch-button" onClick={onCamera} disabled={uploading}>
+    <button className={`upload-button ${guest ? 'is-guest-locked' : ''}`} onClick={guest ? onLocked : onUpload} disabled={!guest && uploading}><Icon name="plus" size={18} /><span>{uploading ? 'Uploading...' : 'Upload photos'}</span>{guest && <LockIcon />}</button>
+    <button className={`camera-launch-button ${guest ? 'is-guest-locked' : ''}`} onClick={guest ? onLocked : onCamera} disabled={!guest && uploading}>
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7.5h3l1.5-2h7l1.5 2h3A1.5 1.5 0 0 1 21.5 9v9A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18V9A1.5 1.5 0 0 1 4 7.5Z"/><circle cx="12" cy="13" r="3.5"/></svg>
-      <span>Take Photo</span>
+      <span>Take Photo</span>{guest && <LockIcon />}
     </button>
   </section>;
 }

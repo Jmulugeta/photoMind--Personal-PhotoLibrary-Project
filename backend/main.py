@@ -249,43 +249,64 @@ delete_expired_duel_entries()
 _AUTH_TOKEN_CACHE: dict[str, tuple[str, float]] = {}
 
 
+async def resolve_bearer_user_id(authorization: str | None) -> str | None:
+    if not authorization:
+        return None
+    scheme, separator, token = authorization.partition(" ")
+    if not separator or scheme.lower() != "bearer" or not token.strip():
+        raise HTTPException(status_code=401, detail="Invalid or expired account session.")
+    token = token.strip()
+    cached = _AUTH_TOKEN_CACHE.get(token)
+    now = time.monotonic()
+    if cached and cached[1] > now:
+        return cached[0]
+    _AUTH_TOKEN_CACHE.pop(token, None)
+
+    supabase_url = os.environ.get("SUPABASE_URL", "").rstrip("/")
+    supabase_anon_key = os.environ.get("SUPABASE_ANON_KEY", "")
+    if not supabase_url or not supabase_anon_key:
+        raise HTTPException(status_code=503, detail="Account sign-in is not configured on the server.")
+    request = urllib.request.Request(
+        f"{supabase_url}/auth/v1/user",
+        headers={"Authorization": f"Bearer {token}", "apikey": supabase_anon_key},
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=8) as response:
+            user = json.loads(response.read().decode("utf-8"))
+        user_id = str(uuid.UUID(user.get("id", "")))
+    except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, ValueError, TypeError, AttributeError, json.JSONDecodeError):
+        raise HTTPException(status_code=401, detail="Invalid or expired account session.")
+    _AUTH_TOKEN_CACHE[token] = (user_id, now + 60)
+    return user_id
+
+
 async def require_user_id(
     x_user_id: str | None = Header(default=None, alias="X-User-Id"),
     authorization: str | None = Header(default=None, alias="Authorization"),
 ) -> str:
-    if authorization:
-        scheme, separator, token = authorization.partition(" ")
-        if not separator or scheme.lower() != "bearer" or not token.strip():
-            raise HTTPException(status_code=401, detail="Invalid or expired account session.")
-        token = token.strip()
-        cached = _AUTH_TOKEN_CACHE.get(token)
-        now = time.monotonic()
-        if cached and cached[1] > now:
-            return cached[0]
-        _AUTH_TOKEN_CACHE.pop(token, None)
-
-        supabase_url = os.environ.get("SUPABASE_URL", "").rstrip("/")
-        supabase_anon_key = os.environ.get("SUPABASE_ANON_KEY", "")
-        if not supabase_url or not supabase_anon_key:
-            raise HTTPException(status_code=503, detail="Account sign-in is not configured on the server.")
-        request = urllib.request.Request(
-            f"{supabase_url}/auth/v1/user",
-            headers={"Authorization": f"Bearer {token}", "apikey": supabase_anon_key},
-            method="GET",
-        )
-        try:
-            with urllib.request.urlopen(request, timeout=8) as response:
-                user = json.loads(response.read().decode("utf-8"))
-            user_id = str(uuid.UUID(user.get("id", "")))
-        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, ValueError, TypeError, AttributeError, json.JSONDecodeError):
-            raise HTTPException(status_code=401, detail="Invalid or expired account session.")
-        _AUTH_TOKEN_CACHE[token] = (user_id, now + 60)
-        return user_id
-
+    account_user_id = await resolve_bearer_user_id(authorization)
+    if account_user_id:
+        return account_user_id
     try:
         return str(uuid.UUID(x_user_id or ""))
     except (ValueError, AttributeError):
         raise HTTPException(status_code=400, detail="A valid browser ID is required. Refresh the page and try again.")
+
+
+async def require_signed_in_user_id(
+    authorization: str | None = Header(default=None, alias="Authorization"),
+) -> str:
+    user_id = await resolve_bearer_user_id(authorization)
+    if not user_id:
+        raise HTTPException(status_code=401, detail="login_required")
+    return user_id
+
+
+async def request_is_signed_in(
+    authorization: str | None = Header(default=None, alias="Authorization"),
+) -> bool:
+    return await resolve_bearer_user_id(authorization) is not None
 
 
 class SearchRequest(BaseModel):
@@ -552,7 +573,7 @@ def resolve_due_duels(connection: sqlite3.Connection, day: str | None = None) ->
 
 
 @app.get("/api/duel/today")
-def duel_today(user_id: str = Depends(require_user_id)) -> dict:
+def duel_today(user_id: str = Depends(require_signed_in_user_id)) -> dict:
     day = utc_day()
     theme = theme_for_day(day)
     with get_connection() as connection:
@@ -591,7 +612,7 @@ async def duel_enter(
     photo_id: int | None = Form(None),
     file: UploadFile | None = File(None),
     display_name: str = Form("Guest"),
-    user_id: str = Depends(require_user_id),
+    user_id: str = Depends(require_signed_in_user_id),
 ) -> dict:
     duel_path = None
     try:
@@ -635,7 +656,7 @@ async def duel_enter(
 
 
 @app.get("/api/duel/judge")
-def duel_judge(user_id: str = Depends(require_user_id)) -> dict:
+def duel_judge(user_id: str = Depends(require_signed_in_user_id)) -> dict:
     day = utc_day()
     with get_connection() as connection:
         connection.execute("BEGIN IMMEDIATE")
@@ -657,7 +678,7 @@ class VoteRequest(BaseModel):
 
 
 @app.post("/api/duel/vote")
-def duel_vote(request: VoteRequest, user_id: str = Depends(require_user_id)) -> dict:
+def duel_vote(request: VoteRequest, user_id: str = Depends(require_signed_in_user_id)) -> dict:
     now = utc_now()
     hour_ago = (now - timedelta(hours=1)).isoformat()
     with get_connection() as connection:
@@ -705,7 +726,7 @@ class ReportRequest(BaseModel):
 
 
 @app.post("/api/duel/report")
-def duel_report(request: ReportRequest, user_id: str = Depends(require_user_id)) -> dict:
+def duel_report(request: ReportRequest, user_id: str = Depends(require_signed_in_user_id)) -> dict:
     with get_connection() as connection:
         entry = connection.execute("SELECT id, user_id, hidden FROM duel_entries WHERE id = ?", (request.entry_id,)).fetchone()
         if not entry:
@@ -730,7 +751,7 @@ def duel_report(request: ReportRequest, user_id: str = Depends(require_user_id))
 
 
 @app.get("/api/duel/history")
-def duel_history(user_id: str = Depends(require_user_id)) -> dict:
+def duel_history(user_id: str = Depends(require_signed_in_user_id)) -> dict:
     with get_connection() as connection:
         connection.execute("BEGIN IMMEDIATE")
         resolve_due_duels(connection)
@@ -860,7 +881,7 @@ def health_check(user_id: str = Depends(require_user_id)) -> dict[str, str]:
 
 @app.post("/api/photos")
 async def upload_photos(
-    files: list[UploadFile] = File(...), user_id: str = Depends(require_user_id)
+    files: list[UploadFile] = File(...), user_id: str = Depends(require_signed_in_user_id)
 ) -> list[dict[str, object]]:
     if not files:
         raise HTTPException(status_code=400, detail="Choose at least one image.")
@@ -925,7 +946,11 @@ async def upload_photos(
 
 
 @app.get("/api/photos")
-def list_photos(user_id: str = Depends(require_user_id)) -> list[dict[str, object]]:
+def list_photos(
+    user_id: str = Depends(require_user_id), signed_in: bool = Depends(request_is_signed_in)
+) -> list[dict[str, object]]:
+    if not signed_in:
+        return []
     with get_connection() as connection:
         rows = connection.execute(
             "SELECT id, filename, path, uploaded_at, description, category, tags FROM photos "

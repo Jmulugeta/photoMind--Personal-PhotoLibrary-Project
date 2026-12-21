@@ -11,8 +11,8 @@ function friendlyError(message = '') {
   return 'We could not complete that request. Please try again.';
 }
 
-export default function AuthScreen({ onGuest }) {
-  const [mode, setMode] = useState('login');
+export default function AuthScreen({ onGuest, initialMode = 'login' }) {
+  const [mode, setMode] = useState(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');

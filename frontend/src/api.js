@@ -25,5 +25,10 @@ export async function apiFetch(url, options = {}) {
     headers.set('X-User-Id', userId);
     headers.delete('Authorization');
   }
-  return fetch(url, { ...options, headers });
+  const response = await fetch(url, { ...options, headers });
+  if (response.status === 401) {
+    const body = await response.clone().json().catch(() => ({}));
+    if (body.detail === 'login_required') window.dispatchEvent(new CustomEvent('photomind:login-required'));
+  }
+  return response;
 }

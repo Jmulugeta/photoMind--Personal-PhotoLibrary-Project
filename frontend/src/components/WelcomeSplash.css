@@ -1,0 +1,35 @@
+:root { --splash-orange: #FF6A00; --splash-light: #FF9A3C; --splash-deep: #C2410C; }
+.welcome-splash { position: fixed; z-index: 100; inset: 0; display: grid; place-items: center; overflow: hidden; color: #fff; background: linear-gradient(135deg,#c2410c,#ff6a00 55%,#21120e); isolation: isolate; }
+.welcome-splash-gradient, .welcome-splash-background, .welcome-splash-tint { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; }
+.welcome-splash-gradient { background: radial-gradient(ellipse at 75% 30%,#ff9a3c 0%,#e95005 40%,#321713 100%); }
+.welcome-splash-background { object-fit: cover; opacity: .48; animation: splash-photo-fade .65s ease both,splash-ken-burns 3.5s ease-in-out both; }
+.welcome-splash-tint { z-index: -1; background: linear-gradient(112deg,rgba(194,65,12,.72) 0%,rgba(118,35,17,.69) 46%,rgba(16,13,16,.76) 100%),linear-gradient(0deg,rgba(17,12,14,.43),rgba(255,106,0,.14)); }
+.welcome-splash-content { width: min(730px,calc(100% - 42px)); padding: 34px 20px; text-align: center; animation: splash-arrive .75s cubic-bezier(.2,.7,.2,1) both; }
+.splash-logo { display: inline-flex; align-items: center; gap: 10px; margin-bottom: clamp(44px,8vh,88px); color: white; font: 600 24px 'Playfair Display',serif; }
+.splash-logo .brand-light { color: #ffc18b; }
+.splash-logo .brand-mark { background: linear-gradient(145deg,var(--splash-light),var(--splash-deep)); }
+.splash-kicker { margin-bottom: 15px; color: rgba(255,255,255,.74); font-size: 10px; font-weight: 700; letter-spacing: 2.5px; animation: splash-arrive .75s .08s both; }
+.welcome-splash-content h1 { margin: 0; color: white; font: 700 clamp(52px,9vw,102px)/.98 'Playfair Display',serif; letter-spacing: -2.8px; text-shadow: 0 4px 35px rgba(0,0,0,.16); animation: splash-arrive .8s .14s both; }
+.splash-tagline { margin: 22px 0 31px; color: rgba(255,255,255,.9); font-size: clamp(14px,2vw,18px); letter-spacing: .2px; animation: splash-arrive .8s .2s both; }
+.splash-dots { display: flex; justify-content: center; gap: 7px; margin-bottom: 29px; }
+.splash-dots span { width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,.45); transition: width .3s ease,background .3s ease; }
+.splash-dots span.active { width: 22px; border-radius: 5px; background: white; }
+.splash-next { display: inline-flex; align-items: center; justify-content: center; gap: 23px; min-width: 184px; height: 57px; border: 1px solid rgba(255,255,255,.28); border-radius: 32px; color: white; background: linear-gradient(135deg,var(--splash-light),var(--splash-orange) 58%,var(--splash-deep)); box-shadow: 0 13px 33px rgba(132,37,9,.35),inset 0 1px rgba(255,255,255,.32); font-size: 15px; font-weight: 700; cursor: pointer; transition: transform .2s ease,filter .2s ease; animation: splash-arrive .8s .27s both; }
+.splash-next span { font-size: 20px; font-weight: 400; }
+.splash-next:hover { transform: translateY(-2px); filter: brightness(1.08); }
+.splash-photo-caption { position: absolute; right: 27px; bottom: 23px; color: rgba(255,255,255,.62); font-size: 9px; letter-spacing: .6px; }
+.splash-polaroids { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.splash-polaroid { position: absolute; width: clamp(90px,10vw,142px); padding: 7px 7px 20px; border-radius: 3px; background: rgba(255,250,243,.9); box-shadow: 0 15px 38px rgba(0,0,0,.25); opacity: .45; }
+.splash-polaroid img { display: block; width: 100%; aspect-ratio: 1/.92; object-fit: cover; }
+.polaroid-1 { top: 12%; left: 9%; transform: rotate(-10deg); animation: splash-drift-one 9s ease-in-out infinite; }
+.polaroid-2 { right: 11%; top: 17%; transform: rotate(9deg); animation: splash-drift-two 11s ease-in-out infinite; }
+.polaroid-3 { left: 14%; bottom: 10%; transform: rotate(7deg); animation: splash-drift-three 10s ease-in-out infinite; }
+.welcome-splash.is-leaving { opacity: 0; transition: opacity .26s ease; pointer-events: none; }
+@keyframes splash-ken-burns { from { transform: scale(1.08) translate3d(-1%,0,0); } to { transform: scale(1.18) translate3d(1%,-1%,0); } }
+@keyframes splash-photo-fade { from { opacity: 0; } to { opacity: .48; } }
+@keyframes splash-arrive { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes splash-drift-one { 50% { transform: translate3d(5px,-10px,0) rotate(-7deg); } }
+@keyframes splash-drift-two { 50% { transform: translate3d(-7px,9px,0) rotate(6deg); } }
+@keyframes splash-drift-three { 50% { transform: translate3d(7px,-7px,0) rotate(10deg); } }
+@media(max-width:680px) { .welcome-splash-content { padding: 24px 12px; } .splash-logo { margin-bottom: 56px; } .welcome-splash-content h1 { font-size: clamp(50px,14vw,76px); letter-spacing: -1.7px; } .splash-tagline { margin: 19px 0 29px; } .splash-polaroid { width: 82px; padding: 5px 5px 14px; opacity: .38; } .polaroid-1 { top: 12%; left: 5%; } .polaroid-2 { top: 20%; right: 4%; } .polaroid-3 { bottom: 8%; left: 5%; } .splash-photo-caption { right: 15px; bottom: 14px; } }
+@media(prefers-reduced-motion:reduce) { .welcome-splash-background { animation: none; } .splash-polaroid { animation: none; } .welcome-splash-content,.splash-kicker,.welcome-splash-content h1,.splash-tagline,.splash-next { animation: none; } .splash-dots span,.splash-next { transition: none; } .welcome-splash.is-leaving { transition: opacity .1s linear; } }
