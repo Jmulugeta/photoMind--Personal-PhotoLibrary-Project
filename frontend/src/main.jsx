@@ -13,7 +13,11 @@ import { apiFetch } from './api';
 import useProfile from './hooks/useProfile';
 import DailyDuel from './components/duel/DailyDuel';
 import FlameStreak from './components/duel/FlameStreak';
+import AuthScreen from './components/AuthScreen';
+import { supabase } from './lib/supabase';
 import './sunset.css';
+
+const GUEST_CHOICE_KEY = 'photomind-continue-as-guest';
 
 function photoFromApi(photo) {
   const title = photo.description || photo.filename.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
@@ -21,7 +25,13 @@ function photoFromApi(photo) {
 }
 
 function App() {
-  const profile = useProfile();
+  const [session, setSession] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [guestChoice, setGuestChoice] = useState(() => {
+    try { return localStorage.getItem(GUEST_CHOICE_KEY) === 'true'; } catch { return false; }
+  });
+  const email = session?.user?.email || '';
+  const profile = useProfile(email);
   const [apiPhotos, setApiPhotos] = useState([]);
   const [duelSummary, setDuelSummary] = useState(null);
   const [activeCategory, setActiveCategory] = useState('All photos');
@@ -43,6 +53,19 @@ function App() {
   const photos = searchResult ? searchResult.photos.map(photoFromApi) : (isFallback ? samplePhotos : apiPhotos.map(photoFromApi));
 
   useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      setAuthReady(true);
+    });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+      setAuthReady(true);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!authReady || (!session && !guestChoice)) return;
     apiFetch('/api/photos')
       .then((response) => {
         if (!response.ok) throw new Error('Could not load your photos.');
@@ -50,14 +73,15 @@ function App() {
       })
       .then(setApiPhotos)
       .catch(() => setMessage('Could not reach the PhotoMind API. Start the backend to upload and view your own photos.'));
-  }, []);
+  }, [authReady, session?.user?.id, guestChoice]);
 
   useEffect(() => {
+    if (!authReady || (!session && !guestChoice)) return;
     apiFetch('/api/duel/today')
       .then((response) => response.ok ? response.json() : null)
       .then((summary) => summary && setDuelSummary(summary))
       .catch(() => {});
-  }, []);
+  }, [authReady, session?.user?.id, guestChoice]);
 
   const categories = useMemo(() => [
     { name: 'All photos', count: String(photos.length) },
@@ -157,8 +181,16 @@ function App() {
     setMenuOpen(false);
   }
 
+  if (!authReady) return <main className="auth-screen"><div className="auth-loading">Opening your library…</div></main>;
+  if (!session && !guestChoice) {
+    return <AuthScreen onGuest={() => {
+      try { localStorage.setItem(GUEST_CHOICE_KEY, 'true'); } catch { /* Guest mode still works without storage. */ }
+      setGuestChoice(true);
+    }} />;
+  }
+
   return <div className="app-shell">
-    <Sidebar categories={categories} activeCategory={activeCategory} onSelect={selectCategory} menuOpen={menuOpen} onClose={() => setMenuOpen(false)} name={profile.name} onEditName={profile.editName} onResetName={profile.resetName} streak={duelSummary?.streak?.current || 0} />
+    <Sidebar categories={categories} activeCategory={activeCategory} onSelect={selectCategory} menuOpen={menuOpen} onClose={() => setMenuOpen(false)} name={profile.name} email={email} onEditName={profile.editName} onResetName={profile.resetName} onLogout={() => supabase.auth.signOut()} streak={duelSummary?.streak?.current || 0} />
     <main className="main-content" id="home">
       <header className="mobile-header">
         <button className="mobile-brand" onClick={() => setMenuOpen(true)}><span className="brand-mark"><span /></span><span>photo<span className="brand-light">mind</span></span></button>

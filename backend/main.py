@@ -5,6 +5,7 @@ import os
 import random
 import shutil
 import sqlite3
+import time
 import urllib.request
 import uuid
 from contextlib import contextmanager
@@ -65,7 +66,7 @@ app.add_middleware(
     ],
     allow_credentials=True,
     allow_methods=["*"],
-    allow_headers=["Content-Type", "X-User-Id"],
+    allow_headers=["Content-Type", "X-User-Id", "Authorization"],
 )
 
 
@@ -245,7 +246,42 @@ delete_expired_photos()
 delete_expired_duel_entries()
 
 
-def require_user_id(x_user_id: str | None = Header(default=None, alias="X-User-Id")) -> str:
+_AUTH_TOKEN_CACHE: dict[str, tuple[str, float]] = {}
+
+
+async def require_user_id(
+    x_user_id: str | None = Header(default=None, alias="X-User-Id"),
+    authorization: str | None = Header(default=None, alias="Authorization"),
+) -> str:
+    if authorization:
+        scheme, separator, token = authorization.partition(" ")
+        if not separator or scheme.lower() != "bearer" or not token.strip():
+            raise HTTPException(status_code=401, detail="Invalid or expired account session.")
+        token = token.strip()
+        cached = _AUTH_TOKEN_CACHE.get(token)
+        now = time.monotonic()
+        if cached and cached[1] > now:
+            return cached[0]
+        _AUTH_TOKEN_CACHE.pop(token, None)
+
+        supabase_url = os.environ.get("SUPABASE_URL", "").rstrip("/")
+        supabase_anon_key = os.environ.get("SUPABASE_ANON_KEY", "")
+        if not supabase_url or not supabase_anon_key:
+            raise HTTPException(status_code=503, detail="Account sign-in is not configured on the server.")
+        request = urllib.request.Request(
+            f"{supabase_url}/auth/v1/user",
+            headers={"Authorization": f"Bearer {token}", "apikey": supabase_anon_key},
+            method="GET",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=8) as response:
+                user = json.loads(response.read().decode("utf-8"))
+            user_id = str(uuid.UUID(user.get("id", "")))
+        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, ValueError, TypeError, AttributeError, json.JSONDecodeError):
+            raise HTTPException(status_code=401, detail="Invalid or expired account session.")
+        _AUTH_TOKEN_CACHE[token] = (user_id, now + 60)
+        return user_id
+
     try:
         return str(uuid.UUID(x_user_id or ""))
     except (ValueError, AttributeError):

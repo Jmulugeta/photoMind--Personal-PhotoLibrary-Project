@@ -1,3 +1,5 @@
+import { supabase } from './lib/supabase';
+
 const USER_ID_KEY = 'photomind-user-id';
 
 let userId;
@@ -13,8 +15,15 @@ try {
 }
 
 // All API requests share the same browser ID for private demo data.
-export function apiFetch(url, options = {}) {
+export async function apiFetch(url, options = {}) {
   const headers = new Headers(options.headers || {});
-  headers.set('X-User-Id', userId);
+  const { data: { session } } = await supabase.auth.getSession();
+  if (session?.access_token) {
+    headers.set('Authorization', `Bearer ${session.access_token}`);
+    headers.delete('X-User-Id');
+  } else {
+    headers.set('X-User-Id', userId);
+    headers.delete('Authorization');
+  }
   return fetch(url, { ...options, headers });
 }

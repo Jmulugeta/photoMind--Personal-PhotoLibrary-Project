@@ -4,7 +4,7 @@ import FlameStreak from './duel/FlameStreak';
 
 const categoryIcons = { Nature: 'sun', People: 'people', Travel: 'compass', Architecture: 'building', Food: 'sparkle', Uncategorized: 'grid' };
 
-export default function Sidebar({ categories, activeCategory, onSelect, menuOpen, onClose, name, onEditName, onResetName, streak = 0 }) {
+export default function Sidebar({ categories, activeCategory, onSelect, menuOpen, onClose, name, email, onEditName, onResetName, onLogout, streak = 0 }) {
   return <>
     <aside className={`sidebar ${menuOpen ? 'sidebar-open' : ''}`}>
       <a className="brand" href="#home" aria-label="PhotoMind home" onClick={() => onSelect('All photos')}>
@@ -23,7 +23,7 @@ export default function Sidebar({ categories, activeCategory, onSelect, menuOpen
       </nav>
       <div className="sidebar-bottom">
         <div className="storage-card"><div className="storage-title"><span>Storage</span><span>Local <span className="storage-muted">library</span></span></div><div className="storage-track"><span /></div><p>Demo: your photos are private to this browser and deleted after 24 hours.</p></div>
-        <ProfileMenu name={name} onEdit={onEditName} onReset={onResetName} />
+        <ProfileMenu name={name} email={email} onEdit={onEditName} onReset={onResetName} onLogout={onLogout} />
       </div>
     </aside>
     {menuOpen && <button className="sidebar-scrim" aria-label="Close menu" onClick={onClose} />}

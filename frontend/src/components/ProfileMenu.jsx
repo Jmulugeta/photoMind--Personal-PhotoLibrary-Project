@@ -6,7 +6,7 @@ function initials(name) {
   return name.trim().split(/\s+/).slice(0, 2).map((part) => Array.from(part)[0] || '').join('').toUpperCase() || 'G';
 }
 
-export default function ProfileMenu({ name, onEdit, onReset }) {
+export default function ProfileMenu({ name, email, onEdit, onReset, onLogout }) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef(null);
 
@@ -34,12 +34,13 @@ export default function ProfileMenu({ name, onEdit, onReset }) {
   return <div className="profile-menu-wrap" ref={menuRef}>
     <button className="profile-button" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen((value) => !value)}>
       <span className="avatar">{initials(name)}</span>
-      <span className="profile-copy"><strong>{name}</strong><small>Personal library</small></span>
+      <span className="profile-copy"><strong>{name}</strong><small>{email || 'Personal library'}</small></span>
       <Icon name="more" size={19} />
     </button>
     {open && <div className="profile-menu" role="menu">
       <button role="menuitem" onClick={() => { setOpen(false); onEdit(); }}>Edit name</button>
       <button role="menuitem" onClick={resetProfile}>Reset my library</button>
+      {email && <button role="menuitem" onClick={() => { setOpen(false); onLogout(); }}>Log out</button>}
     </div>}
   </div>;
 }
