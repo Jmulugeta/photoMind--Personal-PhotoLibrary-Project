@@ -1,6 +1,6 @@
 # PhotoMind
 
-PhotoMind: a camera-first personal photo library with Snap-style memories and streaks.
+PhotoMind: a camera-first personal photo library with Snap-style memories and streaks, and similarily Pinterest Themed.
 
 In-browser camera with a flash, flying-polaroid, and "Memory collected" animation
 Private per-visitor libraries with no login, plus file limits and 24-hour auto-delete
