@@ -16,7 +16,10 @@ from typing import Iterator
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
+from fastapi import Query
 from pydantic import BaseModel
+
+import cleanup
 
 BASE_DIR = Path(__file__).resolve().parent
 UPLOADS_DIR = BASE_DIR / "uploads"
@@ -102,6 +105,45 @@ def initialize_database() -> None:
         if "user_id" not in columns:
             # Existing photos keep their rows and become private to no visitor.
             connection.execute("ALTER TABLE photos ADD COLUMN user_id TEXT NOT NULL DEFAULT ''")
+        photo_columns = {
+            "favorite": "INTEGER NOT NULL DEFAULT 0",
+            "phash": "TEXT",
+            "width": "INTEGER",
+            "height": "INTEGER",
+            "size_bytes": "INTEGER",
+            "sharpness": "REAL",
+            "brightness": "REAL",
+            "taken_at": "TEXT",
+            "has_camera_exif": "INTEGER NOT NULL DEFAULT 0",
+            "analyzed_at": "TEXT",
+            "analysis_version": "INTEGER NOT NULL DEFAULT 0",
+            "deleted_at": "TEXT",
+        }
+        for name, declaration in photo_columns.items():
+            if name not in columns:
+                connection.execute(f"ALTER TABLE photos ADD COLUMN {name} {declaration}")
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS photos_user_deleted_idx ON photos(user_id, deleted_at)"
+        )
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS cleanup_dismissed (
+                user_id TEXT NOT NULL,
+                photo_id INTEGER NOT NULL,
+                reason TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                UNIQUE(user_id, photo_id)
+            )"""
+        )
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS cleanup_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id TEXT NOT NULL,
+                action TEXT NOT NULL,
+                photo_count INTEGER NOT NULL DEFAULT 0,
+                bytes INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+            )"""
+        )
         connection.execute(
             """CREATE TABLE IF NOT EXISTS duel_entries (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -180,7 +222,9 @@ def initialize_database() -> None:
 def delete_expired_photos() -> None:
     cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
     with get_connection() as connection:
-        rows = connection.execute("SELECT id, path, uploaded_at FROM photos").fetchall()
+        rows = connection.execute(
+            "SELECT id, path, uploaded_at FROM photos WHERE deleted_at IS NULL"
+        ).fetchall()
         for row in rows:
             try:
                 uploaded_at = datetime.fromisoformat(row["uploaded_at"].replace("Z", "+00:00"))
@@ -244,6 +288,11 @@ def delete_expired_duel_entries() -> None:
 initialize_database()
 delete_expired_photos()
 delete_expired_duel_entries()
+with get_connection() as connection:
+    cleanup.purge_expired_trash(
+        connection, BASE_DIR, UPLOADS_DIR,
+        int(cleanup.clamp(os.environ.get("CLEANUP_TRASH_DAYS"), 7, 1, 365)),
+    )
 
 
 _AUTH_TOKEN_CACHE: dict[str, tuple[str, float]] = {}
@@ -493,7 +542,7 @@ async def save_duel_upload(upload: UploadFile, user_id: str, extension: str) -> 
 
 def copy_library_photo_to_duel(connection: sqlite3.Connection, user_id: str, photo_id: int) -> str:
     photo = connection.execute(
-        "SELECT path, filename FROM photos WHERE id = ? AND user_id = ?", (photo_id, user_id)
+        "SELECT path, filename FROM photos WHERE id = ? AND user_id = ? AND deleted_at IS NULL", (photo_id, user_id)
     ).fetchone()
     if not photo:
         raise HTTPException(status_code=404, detail="That photo was not found in your library.")
@@ -767,7 +816,7 @@ def search_options(user_id: str) -> tuple[list[str], list[str]]:
     with get_connection() as connection:
         tag_rows = connection.execute(
             "WITH RECURSIVE split(tag, rest) AS ("
-            "SELECT '', REPLACE(COALESCE(tags, ''), ';', ',') || ',' FROM photos WHERE user_id = ? "
+            "SELECT '', REPLACE(COALESCE(tags, ''), ';', ',') || ',' FROM photos WHERE user_id = ? AND deleted_at IS NULL "
             "UNION ALL SELECT TRIM(SUBSTR(rest, 1, INSTR(rest, ',') - 1)), "
             "SUBSTR(rest, INSTR(rest, ',') + 1) FROM split WHERE rest <> '') "
             "SELECT tag FROM split WHERE tag <> '' GROUP BY tag ORDER BY COUNT(*) DESC, tag COLLATE NOCASE LIMIT 30",
@@ -775,7 +824,7 @@ def search_options(user_id: str) -> tuple[list[str], list[str]]:
         ).fetchall()
         category_rows = connection.execute(
             "SELECT DISTINCT TRIM(category) AS category FROM photos "
-            "WHERE user_id = ? AND TRIM(COALESCE(category, '')) <> '' ORDER BY category COLLATE NOCASE",
+            "WHERE user_id = ? AND deleted_at IS NULL AND TRIM(COALESCE(category, '')) <> '' ORDER BY category COLLATE NOCASE",
             (user_id,),
         ).fetchall()
     return [row["tag"] for row in tag_rows], [row["category"] for row in category_rows]
@@ -836,7 +885,7 @@ def find_photos(understood: dict, user_id: str) -> list[dict]:
     with get_connection() as connection:
         rows = connection.execute(
             "SELECT id, filename, path, uploaded_at, description, category, tags, (" + " + ".join(score_parts) +
-            ") AS score FROM photos WHERE user_id = ? AND (" + " OR ".join(clauses) + ") ORDER BY score DESC, id DESC",
+            ") AS score FROM photos WHERE user_id = ? AND deleted_at IS NULL AND (" + " OR ".join(clauses) + ") ORDER BY score DESC, id DESC",
             score_params + [user_id] + params,
         ).fetchall()
     return [{key: row[key] for key in row.keys() if key != "score"} for row in rows]
@@ -862,7 +911,7 @@ def search_photos(request: SearchRequest, user_id: str = Depends(require_user_id
         with get_connection() as connection:
             rows = connection.execute(
                 "SELECT id, filename, path, uploaded_at, description, category, tags FROM photos "
-                "WHERE user_id = ? AND (description LIKE ? OR tags LIKE ? OR filename LIKE ?) ORDER BY id DESC",
+                "WHERE user_id = ? AND deleted_at IS NULL AND (description LIKE ? OR tags LIKE ? OR filename LIKE ?) ORDER BY id DESC",
                 (user_id, pattern, pattern, pattern),
             ).fetchall()
         photos = [dict(row) for row in rows]
@@ -902,7 +951,7 @@ async def upload_photos(
     try:
         with get_connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            count = connection.execute("SELECT COUNT(*) FROM photos WHERE user_id = ?", (user_id,)).fetchone()[0]
+            count = connection.execute("SELECT COUNT(*) FROM photos WHERE user_id = ? AND deleted_at IS NULL", (user_id,)).fetchone()[0]
             if count + len(files) > MAX_PHOTOS_PER_USER:
                 raise HTTPException(status_code=400, detail="This demo holds up to 25 photos per browser. Try again after older photos expire.")
             for upload in files:
@@ -928,10 +977,11 @@ async def upload_photos(
                     "category": "",
                     "tags": "",
                     "user_id": user_id,
+                    "size_bytes": size,
                 }
                 cursor = connection.execute(
-                    """INSERT INTO photos (filename, path, uploaded_at, description, category, tags, user_id)
-                       VALUES (:filename, :path, :uploaded_at, :description, :category, :tags, :user_id)""",
+                    """INSERT INTO photos (filename, path, uploaded_at, description, category, tags, user_id, size_bytes)
+                       VALUES (:filename, :path, :uploaded_at, :description, :category, :tags, :user_id, :size_bytes)""",
                     photo,
                 )
                 saved_photos.append({"id": cursor.lastrowid, **photo})
@@ -954,10 +1004,119 @@ def list_photos(
     with get_connection() as connection:
         rows = connection.execute(
             "SELECT id, filename, path, uploaded_at, description, category, tags FROM photos "
-            "WHERE user_id = ? ORDER BY id DESC",
+            "WHERE user_id = ? AND deleted_at IS NULL ORDER BY id DESC",
             (user_id,),
         ).fetchall()
     return [dict(row) for row in rows]
+
+
+class CleanupPhotoIds(BaseModel):
+    photo_ids: list[int]
+
+
+class EmptyTrashRequest(BaseModel):
+    photo_ids: list[int] | None = None
+
+
+def cleanup_write_allowed(user_id: str) -> None:
+    if not cleanup.allow_write(user_id):
+        raise HTTPException(status_code=429, detail="Cleanup is limited to 30 changes per hour. Please try again later.")
+
+
+def cleanup_setting(name: str, default: float, minimum: float, maximum: float) -> float:
+    return cleanup.clamp(os.environ.get(name), default, minimum, maximum)
+
+
+@app.post("/api/photos/{photo_id}/favorite")
+def toggle_photo_favorite(photo_id: int, user_id: str = Depends(require_signed_in_user_id)) -> dict:
+    cleanup_write_allowed(user_id)
+    with get_connection() as connection:
+        favorite = cleanup.toggle_favorite(connection, user_id, photo_id)
+        if favorite is None:
+            raise HTTPException(status_code=404, detail="Photo not found.")
+        cleanup.record_history(connection, user_id, "favorite", 1, 0)
+    return {"id": photo_id, "favorite": favorite}
+
+
+@app.get("/api/cleanup/suggestions")
+def cleanup_suggestions(
+    large_mb: float | None = Query(default=None),
+    old_days: float | None = Query(default=None),
+    dup_distance: int | None = Query(default=None),
+    blur: float | None = Query(default=None),
+    user_id: str = Depends(require_signed_in_user_id),
+) -> dict:
+    settings = {
+        "batch": int(cleanup_setting("CLEANUP_BATCH", 40, 1, 200)),
+        "large_mb": cleanup.clamp(large_mb, cleanup_setting("CLEANUP_LARGE_MB", 3, 0.1, 100), 0.1, 100),
+        "old_days": cleanup.clamp(old_days, cleanup_setting("CLEANUP_OLD_DAYS", 30, 0, 3650), 0, 3650),
+        "dup_distance": int(cleanup.clamp(dup_distance, cleanup_setting("CLEANUP_DUP_DISTANCE", 5, 0, 20), 0, 20)),
+        "burst_seconds": int(cleanup_setting("CLEANUP_BURST_SECONDS", 120, 1, 86400)),
+        "blur": cleanup.clamp(blur, cleanup_setting("CLEANUP_BLUR_THRESHOLD", 60, 0, 5000), 0, 5000),
+    }
+    with get_connection() as connection:
+        return cleanup.suggestions_for_user(connection, user_id, BASE_DIR, UPLOADS_DIR, **settings)
+
+
+@app.post("/api/cleanup/dismiss")
+def cleanup_dismiss(request: CleanupPhotoIds, user_id: str = Depends(require_signed_in_user_id)) -> dict:
+    if len(request.photo_ids) > 50:
+        raise HTTPException(status_code=400, detail="Choose up to 50 photos at a time.")
+    cleanup_write_allowed(user_id)
+    with get_connection() as connection:
+        count = cleanup.dismiss_photos(connection, user_id, request.photo_ids)
+        cleanup.record_history(connection, user_id, "dismiss", count, 0)
+    return {"dismissed": count}
+
+
+@app.post("/api/cleanup/trash")
+def cleanup_trash(request: CleanupPhotoIds, user_id: str = Depends(require_signed_in_user_id)) -> dict:
+    if len(request.photo_ids) > 50:
+        raise HTTPException(status_code=400, detail="Choose up to 50 photos at a time.")
+    cleanup_write_allowed(user_id)
+    with get_connection() as connection:
+        count, size = cleanup.trash_photos(connection, user_id, request.photo_ids, BASE_DIR, UPLOADS_DIR)
+        cleanup.record_history(connection, user_id, "trash", count, size)
+    return {"trashed": count, "bytes": size}
+
+
+@app.post("/api/cleanup/restore")
+def cleanup_restore(request: CleanupPhotoIds, user_id: str = Depends(require_signed_in_user_id)) -> dict:
+    if len(request.photo_ids) > 50:
+        raise HTTPException(status_code=400, detail="Choose up to 50 photos at a time.")
+    cleanup_write_allowed(user_id)
+    with get_connection() as connection:
+        count = cleanup.restore_photos(connection, user_id, request.photo_ids)
+        cleanup.record_history(connection, user_id, "restore", count, 0)
+    return {"restored": count}
+
+
+@app.get("/api/cleanup/trash")
+def cleanup_get_trash(user_id: str = Depends(require_signed_in_user_id)) -> dict:
+    trash_days = int(cleanup_setting("CLEANUP_TRASH_DAYS", 7, 1, 365))
+    with get_connection() as connection:
+        cleanup.purge_expired_trash(connection, BASE_DIR, UPLOADS_DIR, trash_days, user_id)
+        items = cleanup.trash_items(connection, user_id, datetime.now(timezone.utc), trash_days, BASE_DIR, UPLOADS_DIR)
+    return {"items": items, "count": len(items), "bytes": sum(item["size_bytes"] for item in items)}
+
+
+@app.post("/api/cleanup/empty-trash")
+def cleanup_empty_trash(request: EmptyTrashRequest | None = None,
+                        user_id: str = Depends(require_signed_in_user_id)) -> dict:
+    photo_ids = request.photo_ids if request else None
+    if photo_ids is not None and len(photo_ids) > 50:
+        raise HTTPException(status_code=400, detail="Choose up to 50 photos at a time.")
+    cleanup_write_allowed(user_id)
+    with get_connection() as connection:
+        count, size = cleanup.empty_trash(connection, user_id, BASE_DIR, UPLOADS_DIR, photo_ids)
+        cleanup.record_history(connection, user_id, "empty_trash", count, size)
+    return {"deleted": count, "bytes_freed": size}
+
+
+@app.get("/api/cleanup/history")
+def cleanup_get_history(user_id: str = Depends(require_signed_in_user_id)) -> dict:
+    with get_connection() as connection:
+        return {"history": cleanup.history_for_user(connection, user_id, 10)}
 
 
 @app.get("/uploads/{owner_id}/{filename}")
@@ -967,7 +1126,7 @@ def get_uploaded_file(owner_id: str, filename: str, user_id: str = Depends(requi
     relative_path = f"/uploads/{owner_id}/{filename}"
     with get_connection() as connection:
         photo = connection.execute(
-            "SELECT path FROM photos WHERE user_id = ? AND path = ?", (user_id, relative_path)
+            "SELECT path FROM photos WHERE user_id = ? AND path = ? AND deleted_at IS NULL", (user_id, relative_path)
         ).fetchone()
     file_path = UPLOADS_DIR / owner_id / filename
     if not photo or not file_path.is_file():
