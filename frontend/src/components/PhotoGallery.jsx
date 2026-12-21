@@ -35,7 +35,7 @@ function PhotoImage({ photo, fallbackUrl }) {
   return imageUrl ? <img src={imageUrl} alt={photo.title} loading="lazy" /> : <span className="photo-image-loading" aria-label="Loading photo" />;
 }
 
-export default function PhotoGallery({ photos, activeCategory, query, isFallback, alternatives = [], onAlternative, searchActive = false, highlightNewest = false }) {
+export default function PhotoGallery({ photos, activeCategory, query, isFallback, alternatives = [], onAlternative, searchActive = false, highlightNewest = false, onFavorite, signedIn = false }) {
   const visiblePhotos = photos.filter((photo) => {
     if (searchActive) return true;
     const matchesCategory = activeCategory === 'All photos' || photo.category === activeCategory;
@@ -53,6 +53,7 @@ export default function PhotoGallery({ photos, activeCategory, query, isFallback
       return <article className={`photo-card ${photo.size || ['tall', 'short', 'medium'][index % 3]} ${highlightNewest && index === 0 ? 'memory-new-photo' : ''}`} key={photo.id}>
         <div className="photo-image-wrap"><PhotoImage photo={photo} fallbackUrl={fallbackUrl} />
           <button className="photo-menu" aria-label={`More options for ${photo.title}`}><Icon name="more" size={20} /></button>
+          {signedIn && Number.isInteger(photo.id) && onFavorite && <button className={`photo-favorite ${photo.favorite ? 'is-favorite' : ''}`} aria-label={photo.favorite ? `Remove ${photo.title} from favorites` : `Favorite ${photo.title}`} aria-pressed={Boolean(photo.favorite)} onClick={() => onFavorite(photo)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 8.5c0 5.2-8.4 11-8.4 11s-8.4-5.8-8.4-11a4.5 4.5 0 0 1 8.4-2.2 4.5 4.5 0 0 1 8.4 2.2Z" /></svg></button>}
           <div className="photo-overlay"><span>{photo.category}</span></div>
         </div>
         <div className="photo-caption"><div><h3>{photo.title}</h3><p>{photo.date || formatDate(photo.uploaded_at)}</p></div><button className="caption-menu" aria-label={`More options for ${photo.title}`}><Icon name="more" size={19} /></button></div>

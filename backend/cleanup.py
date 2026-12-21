@@ -219,6 +219,8 @@ def _photo_item(photo: dict[str, Any], reasons: set[str], best_id: int | None = 
         "size_bytes": photo["size_bytes"] or 0,
         "width": photo["width"],
         "height": photo["height"],
+        "sharpness": round(photo["sharpness"], 1) if photo["sharpness"] is not None else None,
+        "brightness": round(photo["brightness"], 1) if photo["brightness"] is not None else None,
         "uploaded_at": photo["uploaded_at"],
         "favorite": bool(photo["favorite"]),
         "reasons": ordered,

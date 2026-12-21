@@ -16,6 +16,7 @@ import FlameStreak from './components/duel/FlameStreak';
 import AuthScreen from './components/AuthScreen';
 import WelcomeSplash from './components/WelcomeSplash';
 import GateModal from './components/GateModal';
+import CleanupPage from './components/cleanup/CleanupPage';
 import { supabase } from './lib/supabase';
 import './sunset.css';
 
@@ -25,7 +26,9 @@ const GUEST_BANNER_DISMISSED_KEY = 'photomind-guest-banner-dismissed';
 
 function photoFromApi(photo) {
   const title = photo.description || photo.filename.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
-  return { ...photo, title, category: photo.category || 'Uncategorized' };
+  let favorites = [];
+  try { favorites = JSON.parse(localStorage.getItem('photomind-favorites') || '[]'); } catch { /* Favorite icons still work for this visit. */ }
+  return { ...photo, favorite: Boolean(photo.favorite || favorites.includes(photo.id)), title, category: photo.category || 'Uncategorized' };
 }
 
 function App() {
@@ -59,6 +62,7 @@ function App() {
   const [memoryPhoto, setMemoryPhoto] = useState('');
   const [countPulse, setCountPulse] = useState(false);
   const [highlightNewest, setHighlightNewest] = useState(false);
+  const [cleanupCount, setCleanupCount] = useState(0);
   const [message, setMessage] = useState('');
   const fileInput = useRef(null);
   const isFallback = apiPhotos.length === 0;
@@ -110,6 +114,16 @@ function App() {
       .catch(() => setMessage('Could not reach the PhotoMind API. Start the backend to upload and view your own photos.'));
     return () => { active = false; };
   }, [authReady, session?.user?.id, guestChoice]);
+
+  useEffect(() => {
+    if (!session) { setCleanupCount(0); return undefined; }
+    let active = true;
+    apiFetch('/api/cleanup/suggestions')
+      .then((response) => response.ok ? response.json() : null)
+      .then((result) => { if (active && result) setCleanupCount(result.summary?.reviewable_count || 0); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [session?.user?.id]);
 
   useEffect(() => {
     if (!authReady) return;
@@ -228,12 +242,25 @@ function App() {
   }
 
   function selectCategory(category) {
-    if (category === 'Daily Duel' && !session) {
+    if ((category === 'Daily Duel' || category === 'Cleanup') && !session) {
       setGateOpen(true);
       return;
     }
     setActiveCategory(category);
     setMenuOpen(false);
+  }
+
+  async function toggleFavorite(photo) {
+    try {
+      const response = await apiFetch(`/api/photos/${photo.id}/favorite`, { method: 'POST' });
+      if (response.status === 401) { setGateOpen(true); return; }
+      if (!response.ok) throw new Error('Could not update this favorite.');
+      const result = await response.json();
+      const favorites = new Set(JSON.parse(localStorage.getItem('photomind-favorites') || '[]'));
+      if (result.favorite) favorites.add(photo.id); else favorites.delete(photo.id);
+      localStorage.setItem('photomind-favorites', JSON.stringify([...favorites]));
+      setApiPhotos((current) => current.map((item) => item.id === photo.id ? { ...item, favorite: result.favorite } : item));
+    } catch { setMessage('Could not update this favorite. Please try again.'); }
   }
 
   function startAccountFlow() {
@@ -260,7 +287,7 @@ function App() {
   }
 
   return <div className="app-shell">
-    <Sidebar categories={categories} activeCategory={activeCategory} onSelect={selectCategory} menuOpen={menuOpen} onClose={() => setMenuOpen(false)} name={profile.name} email={email} guest={!session} onLocked={() => setGateOpen(true)} onEditName={profile.editName} onResetName={profile.resetName} onLogout={() => supabase.auth.signOut()} onGuestSignUp={startAccountFlow} streak={duelSummary?.streak?.current || 0} />
+    <Sidebar categories={categories} activeCategory={activeCategory} onSelect={selectCategory} menuOpen={menuOpen} onClose={() => setMenuOpen(false)} name={profile.name} email={email} guest={!session} onLocked={() => setGateOpen(true)} onEditName={profile.editName} onResetName={profile.resetName} onLogout={() => supabase.auth.signOut()} onGuestSignUp={startAccountFlow} streak={duelSummary?.streak?.current || 0} cleanupCount={cleanupCount} />
     <main className="main-content" id="home">
       <header className="mobile-header">
         <button className="mobile-brand" onClick={() => setMenuOpen(true)}><span className="brand-mark"><span /></span><span>photo<span className="brand-light">mind</span></span></button>
@@ -275,7 +302,7 @@ function App() {
             <p className="welcome-subtitle">A little space for all the things you want to remember.</p>
           </div>
         </section>
-        {isDuelPage ? <DailyDuel libraryPhotos={apiPhotos} displayName={profile.name} onSummary={setDuelSummary} /> : <>
+        {activeCategory === 'Cleanup' && session ? <CleanupPage onReviewCount={setCleanupCount} /> : isDuelPage ? <DailyDuel libraryPhotos={apiPhotos} displayName={profile.name} onSummary={setDuelSummary} /> : <>
           <PhotoToolbar query={query} onQueryChange={(value) => value ? setQuery(value) : clearSearch()} onSearch={runSearch} onUpload={() => fileInput.current?.click()} onCamera={() => setCameraOpen(true)} uploading={uploading} suggestions={suggestions} searchOpen={searchOpen} onSearchOpen={() => { setSearchOpen(true); loadSuggestions(); }} guest={!session} onLocked={() => setGateOpen(true)} />
           <input ref={fileInput} className="hidden-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple aria-label="Choose photos to upload" onChange={uploadPhotos} />
           {message && <div className={`status-message ${message.startsWith('Could not') || message.includes('failed') ? 'status-error' : ''}`} role="status">{message}<button onClick={() => setMessage('')} aria-label="Dismiss message"><Icon name="close" size={15} /></button></div>}
@@ -285,7 +312,7 @@ function App() {
             {searchResult.understood.category && <button className="search-chip removable-chip" onClick={() => removeSearchChip('category', searchResult.understood.category)}>{searchResult.understood.category}<Icon name="close" size={13} /></button>}
           </div></div>}
           {searching && <div className="searching-state">Understanding your search...</div>}
-          <PhotoGallery photos={photos} activeCategory={activeCategory} query={searchResult ? '' : query} isFallback={!searchResult && isFallback} alternatives={searchResult?.alternatives || []} onAlternative={runSearch} searchActive={Boolean(searchResult)} highlightNewest={highlightNewest} />
+          <PhotoGallery photos={photos} activeCategory={activeCategory} query={searchResult ? '' : query} isFallback={!searchResult && isFallback} alternatives={searchResult?.alternatives || []} onAlternative={runSearch} searchActive={Boolean(searchResult)} highlightNewest={highlightNewest} signedIn={Boolean(session)} onFavorite={toggleFavorite} />
         </>}
       </div>
     </main>
