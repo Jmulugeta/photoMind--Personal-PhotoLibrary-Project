@@ -7,9 +7,12 @@ const categoryIcons = { Nature: 'sun', People: 'people', Travel: 'compass', Arch
 export default function Sidebar({ categories, activeCategory, onSelect, menuOpen, onClose, name, email, guest = false, onLocked, onEditName, onResetName, onLogout, onGuestSignUp, streak = 0 }) {
   return <>
     <aside className={`sidebar ${menuOpen ? 'sidebar-open' : ''}`}>
-      <a className="brand" href="#home" aria-label="PhotoMind home" onClick={() => onSelect('All photos')}>
-        <span className="brand-mark"><span /></span><span>photo<span className="brand-light">mind</span></span>
-      </a>
+      <div className="sidebar-brand-lockup">
+        <a className="brand" href="#home" aria-label="PhotoMind home" onClick={() => onSelect('All photos')}>
+          <span className="brand-mark"><span /></span><span>photo<span className="brand-light">mind</span></span>
+        </a>
+        <span className="sidebar-tagline">Put your mind to memory.</span>
+      </div>
       <div className="sidebar-label">LIBRARY</div>
       <nav className="category-nav" aria-label="Photo categories">
         {categories.map((category) => <button key={category.name} data-memory-target={category.name === 'All photos' ? 'all-photos' : undefined} className={`nav-item ${activeCategory === category.name ? 'active' : ''}`} onClick={() => onSelect(category.name)}>

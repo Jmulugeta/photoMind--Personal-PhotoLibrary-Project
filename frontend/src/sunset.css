@@ -30,7 +30,9 @@ body {
   box-shadow: 9px 0 30px rgba(57,44,57,.08);
 }
 .brand, .mobile-brand { color: #fff6ec; font-family: 'Playfair Display', serif; font-weight: 600; letter-spacing: -.7px; }
-.brand { margin: 0 0 52px 11px; font-size: 25px; }
+.brand { margin: 0; font-size: 25px; }
+.sidebar-brand-lockup { display: grid; justify-items: start; gap: 5px; margin: 0 0 47px 11px; }
+.sidebar-tagline { color: #c4aeb7; font-size: 10px; font-style: italic; letter-spacing: .35px; line-height: 1.2; white-space: nowrap; }
 .brand-light { color: #f4b59a; }
 .brand-mark { background: linear-gradient(145deg, #f4a15f, #df6148); box-shadow: 0 5px 14px rgba(228,111,81,.24); }
 .sidebar-label { color: #c4aeb7; font-size: 9px; letter-spacing: 1.7px; }
@@ -57,10 +59,10 @@ body {
 .upload-button.is-guest-locked > svg:not(.guest-lock-icon) { display: none; }
 .camera-launch-button.is-guest-locked { border-color: #efb184; color: #bd4e19; background: #fff8f1; }
 .duel-nav-item.is-guest-locked .guest-lock-icon { color: #f4b59a; }
-.guest-banner { display: flex; align-items: center; gap: 13px; min-height: 43px; padding: 7px clamp(22px,4vw,60px); border-bottom: 1px solid #f1d4c1; color: #7f492f; background: #fff0e3; font-size: 11px; }
+.guest-banner { display: flex; align-items: center; gap: 13px; min-height: 43px; padding: 7px clamp(22px,4vw,60px); border-bottom: 1px solid rgba(255,255,255,.14); color: #fff6ec; background: var(--plum); font-size: 11px; }
 .guest-banner span { flex: 1; }
 .guest-banner button { border: 0; border-radius: 20px; padding: 7px 14px; color: #fff; background: linear-gradient(135deg,#ff9a3c,#e9570a); font-size: 10px; font-weight: 700; cursor: pointer; }
-.guest-banner .guest-banner-close { width: 27px; height: 27px; padding: 0; color: #91583b; background: transparent; font-size: 20px; font-weight: 400; }
+.guest-banner .guest-banner-close { width: 27px; height: 27px; padding: 0; color: #fff6ec; background: transparent; font-size: 20px; font-weight: 400; }
 
 .main-content { margin-left: 264px; background: transparent; }
 .content-wrap { max-width: 1450px; padding: 42px clamp(25px, 4vw, 62px) 56px; }
